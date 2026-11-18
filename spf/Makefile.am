@@ -156,7 +156,6 @@ spf_include_HEADERS = $(spf_sources)
 asps_includedir = $(includedir)/spf/asps
 asps_include_HEADERS = $(asps_sources)
 
-#LIBRARY for LE apps
 lib_LTLIBRARIES = libar-spfhdrs.la
 libar_spfhdrs_la_CC = @CC@
 libar_spfhdrs_la_SOURCES = $(spf_sources) $(asps_sources)
