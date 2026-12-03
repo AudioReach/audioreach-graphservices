@@ -33,6 +33,6 @@ int32_t ar_osal_dyn_pd_init(uint32_t proc_id);
  *  Nonzero -- Failure
  *
  */
-int32_t ar_osal_dyn_pd_deinit(uint32_t proc_id);
+int32_t ar_osal_dyn_pd_deinit(void);
 
 #endif
