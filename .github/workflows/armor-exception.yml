@@ -15,4 +15,4 @@ jobs:
     if: >-
       github.event.issue.pull_request &&
       contains(github.event.comment.body, 'approve-breaking-change')
-    uses: AudioReach/audioreach-workflows/.github/workflows/armor-exception.yml@master
+    uses: AudioReach/audioreach-workflows/.github/workflows/armor-exception.yml@ci
