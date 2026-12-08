@@ -1,7 +1,7 @@
 project: https://github.com/AudioReach/audioreach-graphservices
 
 branches:
-  master:
+  ci:
     modes:
       blocking:
         headers:
