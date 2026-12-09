@@ -125,7 +125,7 @@ GPR_EXTERNAL uint32_t gpr_init(void);
   @dependencies
   None.
 */
-GPR_EXTERNAL uint32_t gpr_init_domain(uint32_t domain_id);
+GPR_EXTERNAL uint32_t gpr_init_domain(void);
 
 /**
   Performs external deinitialization of the GPR infrastructure.
