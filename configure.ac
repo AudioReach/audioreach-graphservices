@@ -7,7 +7,7 @@
 # Requires autoconf tool later than 2.61
 AC_PREREQ(2.69)
 
-AC_INIT([arosp],1.0.3)
+AC_INIT([arosp],2.0.3)
 # Does not strictly follow GNU Coding standards
 AM_INIT_AUTOMAKE([-Wall -Werror foreign subdir-objects])
 LT_INIT
@@ -16,7 +16,7 @@ AC_PROG_CXX
 AC_PROG_LIBTOOL
 AM_PROG_AR
 
-m4_define([LT_MAJOR], [1])
+m4_define([LT_MAJOR], [2])
 m4_define([LT_MINOR], [0])
 m4_define([LT_PATCH], [3])
 
