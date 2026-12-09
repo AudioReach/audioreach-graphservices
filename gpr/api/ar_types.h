@@ -18,6 +18,7 @@ extern "C" {
 #endif /*__cplusplus*/
 
 #include "ar_osal_types.h"
+#include "test.h"
 
 /** @addtogroup ar_types
 @{ */
