@@ -1230,6 +1230,8 @@ enum vcpm_key_volume_level
    vol_level_3 = 0x00000003,   /*#< @h2xmle_description {Volume level 3.} */
    vol_level_4 = 0x00000004,   /*#< @h2xmle_description {Volume level 4.} */
    vol_level_5 = 0x00000005,   /*#< @h2xmle_description {Volume level 5.} */
+   vol_level_6 = 0x00000006,   /*#< @h2xmle_description {Volume level 6.} */
+   vol_level_7 = 0x00000007,   /*#< @h2xmle_description {Volume level 7.} */
 };
 
 
@@ -1273,6 +1275,9 @@ enum vcpm_key_vocoder_network
 
 enum vcpm_key_vol_boost
 {
+   vol_boost_crs_call = 0x00000002,
+   /*#< @h2xmle_description {volume for crs call.} */
+
    vol_boost_enable = 0x00000001,
    /*#< @h2xmle_description {Enable volume boost.} */
 
