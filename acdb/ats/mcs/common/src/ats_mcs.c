@@ -802,7 +802,21 @@ int32_t mcs_stop_2(
     uint32_t offset = 0;
     mcs_session_handles_t req = { 0 };
 
+    if (IsNull(cmd_buf) || cmd_buf_size < sizeof(uint32_t))
+    {
+        ATS_ERR("Error[%d]: Invalid STOP_2 request", AR_EBADPARAM);
+        return AR_EBADPARAM;
+    }
+
     ATS_READ_SEEK_UI32(req.num_handles, cmd_buf, offset);
+
+    if (req.num_handles == 0 ||
+        req.num_handles > (cmd_buf_size - offset) / sizeof(uint32_t))
+    {
+        ATS_ERR("Error[%d]: STOP_2 num_handles %u does not fit in %u byte request",
+            AR_EBADPARAM, req.num_handles, cmd_buf_size);
+        return AR_EBADPARAM;
+    }
     req.handles = (uint32_t*)(cmd_buf + offset);
 
     ATS_INFO("Stopping MCS media session(s)");
