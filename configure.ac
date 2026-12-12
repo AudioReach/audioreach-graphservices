@@ -80,6 +80,27 @@ AC_ARG_WITH([cutils],
      [with_cutils=yes])
 AM_CONDITIONAL([CUTILS_SUPPORTED], [test "x${with_cutils}" = "xyes"])
 
+AC_ARG_WITH([mcs],
+    AS_HELP_STRING([--with-mcs],
+        [Build the ATS Media Control Service: libmcs, dlopen()ed by libar-ats at runtime (default is no)]),
+    [with_mcs=$withval],
+    [with_mcs=no])
+AM_CONDITIONAL([MCS_ENABLED], [test "x${with_mcs}" = "xyes"])
+
+AC_ARG_WITH([mcs-config-path],
+    AS_HELP_STRING([--with-mcs-config-path=DIR],
+        [Directory holding mixer_paths_<card>.xml and mcs_defs_<card>.xml for libmcs (default is /etc)]),
+    [MCS_CONFIG_PATH=$withval],
+    [MCS_CONFIG_PATH=/etc])
+AC_SUBST([MCS_CONFIG_PATH])
+
+if (test "x${with_mcs}" = "xyes"); then
+        PKG_PROG_PKG_CONFIG
+        PKG_CHECK_MODULES([MCS_DEPS], [audioroute kvh2xml tinyalsa expat])
+        AC_SUBST([MCS_DEPS_CFLAGS])
+        AC_SUBST([MCS_DEPS_LIBS])
+fi
+
 AC_ARG_WITH([ats_transport_tcp_ip],
     AS_HELP_STRING([Use ats transport TCP/IP (default is yes)]),
      [with_ats_transport_tcp_ip=$withval],
@@ -166,6 +187,7 @@ acdb/Makefile
 acdb/ats/Makefile
 gpr/Makefile
 gsl/Makefile
+mcs/Makefile
 spf/spf.pc
 ar_osal/ar_osal.pc
 ar_util/ar_util.pc
@@ -173,6 +195,7 @@ acdb/acdb.pc
 acdb/ats/ats.pc
 gpr/gpr.pc
 gsl/gsl.pc
+mcs/mcs.pc
 )
 
 

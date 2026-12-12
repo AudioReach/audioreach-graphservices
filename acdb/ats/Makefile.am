@@ -44,7 +44,8 @@ AM_CFLAGS += -I ${srcdir}/inc \
 
 AM_CPPFLAGS = $(AM_CFLAGS)
 
-ats_headers = ./api/ats.h
+ats_headers = ./api/ats.h \
+              ./mcs/common/api/mcs_api.h
 
 ats_c_sources = ./src/ats.c \
                 ./src/ats_command.c \
@@ -99,6 +100,12 @@ endif
 if USES_ATS_DATA_LOGGING
 libar_ats_la_CFLAGS += -DATS_DATA_LOGGING
 libar_ats_la_CPPFLAGS += -DATS_DATA_LOGGING
+endif
+
+if MCS_ENABLED
+libar_ats_la_CFLAGS += -DMCS_ENABLED
+libar_ats_la_CPPFLAGS += -DMCS_ENABLED
+libar_ats_la_LIBADD += -ldl
 endif
 
 libar_ats_la_LDFLAGS = -shared -version-number @LT_VERSION_NUMBER@
