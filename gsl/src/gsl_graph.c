@@ -1185,7 +1185,7 @@ continue_cma:
 
 			/* have mem filled, now assign it to the ML mem */
 			rc = gsl_shmem_hyp_assign(sg->cma_persist_cfg_data.handle,
-				AR_DEFAULT_DSP, AR_APSS);
+				graph->proc_id, AR_APSS);
 			if (rc) {
 				GSL_ERR("hyp assign failed %d", rc);
 				goto cleanup;
@@ -1483,6 +1483,13 @@ void gsl_graph_signal_event_all(struct gsl_graph *graph,
 int32_t gsl_graph_init(struct gsl_graph *graph)
 {
 	int32_t rc = AR_EOK, i;
+	uint32_t default_proc_id = gsl_mdf_utils_get_default_master_proc();
+
+	/* default master proc is read from ACDB when mdf utils is initialized */
+	if (default_proc_id == AR_SUB_SYS_ID_INVALID) {
+		GSL_ERR("default master proc is not known, mdf utils not init");
+		return AR_ENOTREADY;
+	}
 
 	rc = ar_osal_mutex_create(&graph->graph_lock);
 	if (rc)
@@ -1498,8 +1505,11 @@ int32_t gsl_graph_init(struct gsl_graph *graph)
 
 	graph->graph_state = GRAPH_IDLE;
 
-	/* Default proc id is assumed to be ADSP */
-	graph->proc_id = AR_DEFAULT_DSP;
+	/*
+	 * Graph runs on the default master proc until the routing of its
+	 * subgraphs is known.
+	 */
+	graph->proc_id = default_proc_id;
 
 	for (i = 0; i < GRAPH_CMD_SIG_MAX; ++i) {
 		/*

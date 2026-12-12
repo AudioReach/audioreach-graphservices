@@ -55,6 +55,10 @@ struct gsl_mdf_info {
 	 * master proc mask
 	 */
 	uint32_t master_proc_mask;
+	/*
+	 * default master proc, master of the first group configured in ACDB
+	 */
+	uint32_t default_master_proc;
 	/* number of subsystems */
 	uint32_t num_procs;
 	/* susbystems domain type information */
@@ -64,9 +68,16 @@ struct gsl_mdf_info {
 	/* dynamic pd deinit pending used to skip PD DOWN treated as crash */
 	bool_t pd_deinit_pending[AR_SUB_SYS_ID_LAST + 1];
 
-} _gsl_glb_mdf_info = {0, NULL, 0, 0, NULL, {0}, {FALSE}};
+} _gsl_glb_mdf_info = {0, NULL, 0, 0, 0, NULL, {0}, {FALSE}};
 
 static bool_t is_initialized = FALSE;
+
+/*
+ * Master proc used when ACDB has no MDF driver data. ACDBs that predate the
+ * MDF master configuration describe a single DSP configuration with the audio
+ * DSP as the master. Any other master must be configured in ACDB.
+ */
+#define GSL_MDF_NO_ACDB_CFG_MASTER_PROC AR_AUDIO_DSP
 
 static bool_t gsl_mdf_utils_is_valid_proc_id(uint32_t proc_id)
 {
@@ -127,8 +138,12 @@ uint32_t gsl_mdf_utils_query_graph_ss_mask(uint32_t *sg_id_list,
 		GSL_ERR("ACDB get subgraph procids failed %d", rc);
 		return rc;
 	} else if (rc == AR_ENOTEXIST) {
-		/* if not ss*/
-		*ss_mask = GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
+		/* if no proc ids are configured, graph runs on the default master */
+		if (_gsl_glb_mdf_info.default_master_proc == AR_SUB_SYS_ID_INVALID) {
+			GSL_ERR("default master proc is not known, mdf utils not init");
+			return AR_ENOTREADY;
+		}
+		*ss_mask = GSL_GET_SPF_SS_MASK(_gsl_glb_mdf_info.default_master_proc);
 		return AR_EOK;
 	}
 
@@ -219,6 +234,11 @@ uint32_t gsl_mdf_utils_get_master_proc_id(uint32_t spf_ss_mask)
 			return _gsl_glb_mdf_info.ss_groups[i].master_proc;
 	}
 	return 0;
+}
+
+uint32_t gsl_mdf_utils_get_default_master_proc(void)
+{
+	return _gsl_glb_mdf_info.default_master_proc;
 }
 
 /*
@@ -370,7 +390,7 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 	} else if (rc == AR_ENOTEXIST) {
 		/*
 		 * MDF driver data is not found in ACDB, this is a single DSP
-		 * configuration with AR_DEFAULT_DSP as the master.
+		 * configuration with GSL_MDF_NO_ACDB_CFG_MASTER_PROC as the master.
 		 */
 		_gsl_glb_mdf_info.ss_groups =
 					gsl_mem_zalloc(sizeof(struct gsl_spf_ss_group));
@@ -378,11 +398,21 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 			return AR_ENOMEMORY;
 
 		_gsl_glb_mdf_info.num_ss_groups = 1;
-		_gsl_glb_mdf_info.ss_groups[0].master_proc = AR_DEFAULT_DSP;
+		_gsl_glb_mdf_info.ss_groups[0].master_proc =
+						GSL_MDF_NO_ACDB_CFG_MASTER_PROC;
 		_gsl_glb_mdf_info.ss_groups[0].ss_mask =
-						GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
+			GSL_GET_SPF_SS_MASK(GSL_MDF_NO_ACDB_CFG_MASTER_PROC);
 		_gsl_glb_mdf_info.master_proc_mask =
-						GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
+			GSL_GET_SPF_SS_MASK(GSL_MDF_NO_ACDB_CFG_MASTER_PROC);
+		_gsl_glb_mdf_info.default_master_proc =
+						GSL_MDF_NO_ACDB_CFG_MASTER_PROC;
+		/*
+		 * GSL_INFO is compiled out without GSL_DEBUG_ENABLE, use AR_LOG_INFO
+		 * so that the master proc selection is always part of the default logs.
+		 */
+		AR_LOG_INFO(GSL_LOG_TAG,
+			"no MDF data in ACDB, using master proc id %u",
+			_gsl_glb_mdf_info.default_master_proc);
 
 		return AR_EOK;
 	}
@@ -460,6 +490,14 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 			break;
 		}
 	}
+
+	/* the master of the first group is the default master proc */
+	_gsl_glb_mdf_info.default_master_proc =
+				_gsl_glb_mdf_info.ss_groups[0].master_proc;
+	AR_LOG_INFO(GSL_LOG_TAG,
+		"MDF config from ACDB: %u group(s), default master proc id %u",
+		_gsl_glb_mdf_info.num_ss_groups,
+		_gsl_glb_mdf_info.default_master_proc);
 
 exit:
 	gsl_mem_free(acdb_rsp.buf);

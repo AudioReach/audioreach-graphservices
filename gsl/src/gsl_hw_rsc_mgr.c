@@ -15,6 +15,7 @@
 #include "prm_api.h"
 #include "gsl_hw_rsc_intf.h"
 #include "gsl_common.h"
+#include "gsl_mdf_utils.h"
 #include "acdb.h"
 
 #define GSL_HW_RSC_SRC_PORT  0x2004
@@ -145,6 +146,12 @@ static int32_t gsl_command_hw_rsc_config(uint32_t miid,
 	struct apm_cmd_header_t *cmd_header;
 	uint8_t *cmd_payload, *module_param;
 	gpr_packet_t *send_pkt = NULL;
+	uint32_t dst_proc = gsl_mdf_utils_get_default_master_proc();
+
+	if (dst_proc == AR_SUB_SYS_ID_INVALID) {
+		GSL_ERR("default master proc is not known, gsl not init");
+		return AR_ENOTREADY;
+	}
 
 	gsl_hw_rsc_ctxt.rsp_buff = NULL;	//not used here, so don't write to it.
 	GSL_MUTEX_LOCK(gsl_hw_rsc_ctxt.rsc_lock);
@@ -156,7 +163,7 @@ static int32_t gsl_command_hw_rsc_config(uint32_t miid,
 	cmd_payload_size = sizeof(*cmd_header) + payload.buf_size;
 	rc = gsl_allocate_gpr_packet(cmd, GSL_HW_RSC_SRC_PORT,
 		PRM_MODULE_INSTANCE_ID, cmd_payload_size, 0,
-		GSL_GPR_DST_DOMAIN_ID, &send_pkt);
+		dst_proc, &send_pkt);
 	if (rc) {
 		GSL_ERR("Failed to allocate GPR packet %d", rc);
 		goto free_payload_buf;
@@ -191,13 +198,19 @@ static int32_t gsl_command_hw_rsc_custom_config(const uint8_t *payload,
 	struct apm_cmd_header_t *cmd_header;
 	uint8_t *cmd_payload, *module_param;
 	gpr_packet_t *send_pkt = NULL;
+	uint32_t dst_proc = gsl_mdf_utils_get_default_master_proc();
+
+	if (dst_proc == AR_SUB_SYS_ID_INVALID) {
+		GSL_ERR("default master proc is not known, gsl not init");
+		return AR_ENOTREADY;
+	}
 
 	GSL_MUTEX_LOCK(gsl_hw_rsc_ctxt.rsc_lock);
 
 	rc = gsl_allocate_gpr_packet(cmd, GSL_HW_RSC_SRC_PORT,
 		PRM_MODULE_INSTANCE_ID, sizeof(*cmd_header) +
 		GSL_ALIGN_8BYTE(payload_size), 0,
-		GSL_GPR_DST_DOMAIN_ID, &send_pkt);
+		dst_proc, &send_pkt);
 
 	if (rc) {
 		GSL_ERR("Failed to allocate GPR packet %d", rc);
