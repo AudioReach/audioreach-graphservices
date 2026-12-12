@@ -44,11 +44,8 @@
 #define AR_MEM_DRIVER_PATH "/dev/msm_audio_mem"
 #define AR_MEM_DRIVER_PATH_CMA "/dev/msm_audio_mem_cma"
 #endif
-#ifdef MDSP_PROC
-#define DMABUF_SYS_HEAP_PATH "/dev/dma_heap/qcom,audio"
-#else
 #define DMABUF_SYS_HEAP_PATH "/dev/dma_heap/system"
-#endif
+#define DMABUF_AUDIO_HEAP_PATH "/dev/dma_heap/qcom,audio"
 #define DMABUF_SYS_HEAP_PATH_UNCACHED "/dev/dma_heap/qcom,system-uncached"
 #define DMABUF_SYS_HEAP_PATH_CMA "/dev/dma_heap/qcom,audio-ml"
 #define AR_FD_OPEN_RETRY_US (500*1000)
@@ -286,16 +283,37 @@ end:
 }
 
 /*
- *\brief ar_shmem_init
+ * \brief Selects the dma heap used for DSP shared memory.
+ *        Buffers shared with a modem DSP master come from the qcom,audio
+ *        heap, all other masters use the system heap. The master list is the
+ *        one configured in ACDB, so no build time switch is needed.
+ */
+static const char *ar_shmem_dsp_get_heap_path(uint32_t num_master_procs,
+                                              const uint32_t *master_procs)
+{
+    uint32_t i = 0;
+
+    for (i = 0; master_procs && i < num_master_procs; i++) {
+        if (master_procs[i] == AR_MODEM_DSP)
+            return DMABUF_AUDIO_HEAP_PATH;
+    }
+    return DMABUF_SYS_HEAP_PATH;
+}
+
+/*
+ *\brief ar_shmem_dsp_init_v2
  *        initialize shared memory interface.
+ * \param[in] num_master_procs: number of SPF master procs.
+ * \param[in] master_procs: SPF master proc ids, used to select the dma heap.
  * \return
  * 0 -- Success
  *  Nonzero -- Failure
  */
-int32_t ar_shmem_dsp_init(void)
+int32_t ar_shmem_dsp_init_v2(uint32_t num_master_procs, const uint32_t *master_procs)
 {
     int32_t status = AR_EOK;
     bool use_uncached_heap = false;
+    const char *heap_path = NULL;
 
     pthread_mutex_lock(&ar_shmem_lock);
     if (NULL != pdata) {
@@ -313,13 +331,10 @@ int32_t ar_shmem_dsp_init(void)
 #ifdef AR_OSAL_USE_CUTILS
     use_uncached_heap = property_get_bool("vendor.audio.gsl.shmem.dmaheap.uncached", false);
 #endif
-    if (use_uncached_heap) {
-        AR_LOG_INFO ("%s: Using dmaheap path: qcom,system-uncached\n", __func__);
-        pdata->dmabuf_fd = open(DMABUF_SYS_HEAP_PATH_UNCACHED, O_RDONLY | O_CLOEXEC);
-    } else {
-        AR_LOG_INFO ("%s: Using dmaheap path: system\n", __func__);
-        pdata->dmabuf_fd = open(DMABUF_SYS_HEAP_PATH, O_RDONLY | O_CLOEXEC);
-    }
+    heap_path = use_uncached_heap ? DMABUF_SYS_HEAP_PATH_UNCACHED :
+                ar_shmem_dsp_get_heap_path(num_master_procs, master_procs);
+    AR_LOG_INFO(AR_OSAL_SHMEM_LOG_TAG, "%s: Using dmaheap path: %s\n", __func__, heap_path);
+    pdata->dmabuf_fd = open(heap_path, O_RDONLY | O_CLOEXEC);
     /*Check if dma_buf heap initialize the dmabuf_handle to invalid handle */
     if (pdata->dmabuf_fd < 0) {
       AR_LOG_ERR(AR_OSAL_SHMEM_LOG_TAG,"%s:dmabuf dev open failed errno:%d\n", __func__, pdata->dmabuf_fd);
@@ -398,6 +413,22 @@ int32_t ar_shmem_dsp_init(void)
  end:
     pthread_mutex_unlock(&ar_shmem_lock);
     return status;
+}
+
+/*
+ *\brief ar_shmem_dsp_init
+ *        Legacy entry point without a master proc list. It is kept so that
+ *        existing callers keep working and uses the build time default master.
+ *        New code should call ar_shmem_dsp_init_v2().
+ * \return
+ * 0 -- Success
+ *  Nonzero -- Failure
+ */
+int32_t ar_shmem_dsp_init(void)
+{
+    uint32_t master_proc = AR_DEFAULT_DSP;
+
+    return ar_shmem_dsp_init_v2(1, &master_proc);
 }
 
 /*
