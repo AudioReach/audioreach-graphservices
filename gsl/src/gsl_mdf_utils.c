@@ -55,6 +55,10 @@ struct gsl_mdf_info {
 	 * master proc mask
 	 */
 	uint32_t master_proc_mask;
+	/*
+	 * default master proc, master of the first group configured in ACDB
+	 */
+	uint32_t default_master_proc;
 	/* number of subsystems */
 	uint32_t num_procs;
 	/* susbystems domain type information */
@@ -64,9 +68,29 @@ struct gsl_mdf_info {
 	/* dynamic pd deinit pending used to skip PD DOWN treated as crash */
 	bool_t pd_deinit_pending[AR_SUB_SYS_ID_LAST + 1];
 
-} _gsl_glb_mdf_info = {0, NULL, 0, 0, NULL, {0}, {FALSE}};
+} _gsl_glb_mdf_info = {0, NULL, 0, 0, 0, NULL, {0}, {FALSE}};
 
 static bool_t is_initialized = FALSE;
+
+/*
+ * Master proc used when ACDB has no MDF driver data. ACDBs that predate the
+ * MDF master configuration describe a single DSP configuration with the audio
+ * DSP as the master. Any other master must be configured in ACDB.
+ */
+#define GSL_MDF_NO_ACDB_CFG_MASTER_PROC AR_AUDIO_DSP
+
+static bool_t gsl_mdf_utils_is_valid_proc_id(uint32_t proc_id)
+{
+	return (proc_id >= AR_SUB_SYS_ID_FIRST && proc_id <= AR_SUB_SYS_ID_LAST &&
+		(AR_SUB_SYS_IDS_MASK & GSL_GET_SPF_SS_MASK(proc_id))) ? TRUE : FALSE;
+}
+
+static void gsl_mdf_utils_reset_info(void)
+{
+	gsl_mem_free(_gsl_glb_mdf_info.ss_groups);
+	gsl_mem_free(_gsl_glb_mdf_info.pd_info);
+	gsl_memset(&_gsl_glb_mdf_info, 0, sizeof(_gsl_glb_mdf_info));
+}
 
 bool_t gsl_mdf_utils_is_dynamic_pd(uint32_t proc_id)
 {
@@ -114,8 +138,12 @@ uint32_t gsl_mdf_utils_query_graph_ss_mask(uint32_t *sg_id_list,
 		GSL_ERR("ACDB get subgraph procids failed %d", rc);
 		return rc;
 	} else if (rc == AR_ENOTEXIST) {
-		/* if not ss*/
-		*ss_mask = GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
+		/* if no proc ids are configured, graph runs on the default master */
+		if (_gsl_glb_mdf_info.default_master_proc == AR_SUB_SYS_ID_INVALID) {
+			GSL_ERR("default master proc is not known, mdf utils not init");
+			return AR_ENOTREADY;
+		}
+		*ss_mask = GSL_GET_SPF_SS_MASK(_gsl_glb_mdf_info.default_master_proc);
 		return AR_EOK;
 	}
 
@@ -208,17 +236,146 @@ uint32_t gsl_mdf_utils_get_master_proc_id(uint32_t spf_ss_mask)
 	return 0;
 }
 
+uint32_t gsl_mdf_utils_get_default_master_proc(void)
+{
+	return _gsl_glb_mdf_info.default_master_proc;
+}
+
+/*
+ * Parses the payload of PARAM_ID_PROC_GROUP_INFO_PARAMS that starts at *pos.
+ * On success *pos is moved to the end of the payload.
+ *
+ * The master of each group is validated here as it decides where graphs run:
+ * it must be a valid proc id and must not be part of any other group. The
+ * master of the first group becomes the default master proc.
+ */
+static int32_t gsl_mdf_utils_parse_proc_groups(uint8_t **pos, uint8_t *buf_end)
+{
+	struct proc_group_info_params_t *grps =
+		(struct proc_group_info_params_t *)*pos;
+	struct per_group_shmem_info_t *p = NULL;
+	struct gsl_spf_ss_group *grp = NULL;
+	uint32_t i = 0, j = 0, seen_ss_mask = 0, ss_mask = 0;
+	size_t rem = (size_t)(buf_end - *pos);
+
+	if (rem < sizeof(*grps)) {
+		GSL_ERR("proc group info is truncated");
+		return AR_EBADPARAM;
+	}
+	rem -= sizeof(*grps);
+	/* every group takes at least sizeof(*p) bytes */
+	if (grps->num_proc_groups == 0 ||
+		grps->num_proc_groups > rem / sizeof(*p)) {
+		GSL_ERR("invalid number of proc groups %u", grps->num_proc_groups);
+		return AR_EBADPARAM;
+	}
+
+	_gsl_glb_mdf_info.ss_groups = gsl_mem_zalloc(grps->num_proc_groups *
+						sizeof(struct gsl_spf_ss_group));
+	if (_gsl_glb_mdf_info.ss_groups == NULL)
+		return AR_ENOMEMORY;
+	_gsl_glb_mdf_info.num_ss_groups = grps->num_proc_groups;
+
+	/* make p point to group list */
+	p = (struct per_group_shmem_info_t *)((uint8_t *)grps + sizeof(*grps));
+	for (i = 0; i < grps->num_proc_groups; ++i) {
+		rem = (size_t)(buf_end - (uint8_t *)p);
+		if (rem < sizeof(*p) ||
+			p->num_satellite_procs > (rem - sizeof(*p)) / sizeof(uint32_t)) {
+			GSL_ERR("proc group %u is truncated", i);
+			return AR_EBADPARAM;
+		}
+		if (!gsl_mdf_utils_is_valid_proc_id(p->master_proc)) {
+			GSL_ERR("proc group %u has invalid master proc id %u", i,
+				p->master_proc);
+			return AR_EBADPARAM;
+		}
+		if (GSL_GET_SPF_SS_MASK(p->master_proc) & seen_ss_mask) {
+			GSL_ERR("master proc id %u of group %u is part of another group",
+				p->master_proc, i);
+			return AR_EBADPARAM;
+		}
+
+		grp = &_gsl_glb_mdf_info.ss_groups[i];
+		grp->master_proc = p->master_proc;
+		ss_mask = GSL_GET_SPF_SS_MASK(p->master_proc);
+		for (j = 0; j < p->num_satellite_procs; ++j) {
+			if (!gsl_mdf_utils_is_valid_proc_id(p->satellite_proc_ids[j])) {
+				GSL_ERR("proc group %u has invalid satellite proc id %u", i,
+					p->satellite_proc_ids[j]);
+				return AR_EBADPARAM;
+			}
+			if (GSL_GET_SPF_SS_MASK(p->satellite_proc_ids[j]) &
+				_gsl_glb_mdf_info.master_proc_mask) {
+				GSL_ERR("satellite proc id %u of group %u is a master proc",
+					p->satellite_proc_ids[j], i);
+				return AR_EBADPARAM;
+			}
+			ss_mask |= GSL_GET_SPF_SS_MASK(p->satellite_proc_ids[j]);
+		}
+		grp->ss_mask = ss_mask;
+		seen_ss_mask |= ss_mask;
+		_gsl_glb_mdf_info.master_proc_mask |=
+					GSL_GET_SPF_SS_MASK(p->master_proc);
+		/* store the client loaned mem size for this group */
+		grp->loaned_mem_sz = p->shmem_size;
+
+		/* move p forward to next  processor group */
+		p = (struct per_group_shmem_info_t *)((uint8_t *)p + sizeof(*p) +
+			p->num_satellite_procs * sizeof(uint32_t));
+	}
+	*pos = (uint8_t *)p;
+	return AR_EOK;
+}
+
+/*
+ * Parses the payload of PARAM_ID_PROC_DOMAIN_INFO that starts at *pos. On
+ * success *pos is moved to the end of the payload.
+ */
+static int32_t gsl_mdf_utils_parse_proc_domains(uint8_t **pos, uint8_t *buf_end)
+{
+	struct proc_domain_info *pd = (struct proc_domain_info *)*pos;
+	uint32_t i = 0;
+	size_t rem = (size_t)(buf_end - *pos);
+
+	if (rem < sizeof(*pd)) {
+		GSL_ERR("proc domain info is truncated");
+		return AR_EBADPARAM;
+	}
+	rem -= sizeof(*pd);
+	if (pd->num_procs > rem / sizeof(struct proc_domain_type)) {
+		GSL_ERR("proc domain info is truncated, num procs %u", pd->num_procs);
+		return AR_EBADPARAM;
+	}
+
+	if (pd->num_procs) {
+		_gsl_glb_mdf_info.pd_info = gsl_mem_zalloc(pd->num_procs *
+						sizeof(struct proc_domain_type));
+		if (_gsl_glb_mdf_info.pd_info == NULL)
+			return AR_ENOMEMORY;
+	}
+	for (i = 0; i < pd->num_procs; ++i) {
+		if (!gsl_mdf_utils_is_valid_proc_id(pd->domain_type[i].proc_id)) {
+			GSL_ERR("invalid proc id %u in proc domain info",
+				pd->domain_type[i].proc_id);
+			return AR_EBADPARAM;
+		}
+		_gsl_glb_mdf_info.pd_info[i].proc_id = pd->domain_type[i].proc_id;
+		_gsl_glb_mdf_info.pd_info[i].proc_type = pd->domain_type[i].proc_type;
+	}
+	_gsl_glb_mdf_info.num_procs = pd->num_procs;
+	*pos = (uint8_t *)&pd->domain_type[pd->num_procs];
+	return AR_EOK;
+}
+
 int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 {
 	AcdbDriverData acdb_req = { 0, };
 	AcdbBlob acdb_rsp = { 0, };
-	struct proc_group_info_params_t  *grps = NULL;
-	struct per_group_shmem_info_t *p = { 0, };
-	struct proc_domain_info *pd = NULL;
-	struct proc_domain_type *pt = NULL;
 	int32_t rc = AR_EOK;
-	uint32_t i = 0, j = 0, *tmp_p = NULL, *tmp_pos = NULL;
-	bool_t found = FALSE;
+	uint32_t i = 0, j = 0, param_id = 0;
+	uint8_t *pos = NULL, *buf_end = NULL;
+	bool_t found = FALSE, got_groups = FALSE, got_domains = FALSE;
 
 	/* first query for size */
 	acdb_req.key_vector.num_keys = 0;
@@ -231,28 +388,39 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 		GSL_ERR("acdb query ACDB_CMD_GET_DRIVER_DATA failed %d", rc);
 		return rc;
 	} else if (rc == AR_ENOTEXIST) {
-		/* if MDF driver data is not found, assume we only have ADSP */
-		_gsl_glb_mdf_info.num_ss_groups = 1;
-		_gsl_glb_mdf_info.num_procs = 0;
-		_gsl_glb_mdf_info.pd_info = NULL;
+		/*
+		 * MDF driver data is not found in ACDB, this is a single DSP
+		 * configuration with GSL_MDF_NO_ACDB_CFG_MASTER_PROC as the master.
+		 */
 		_gsl_glb_mdf_info.ss_groups =
 					gsl_mem_zalloc(sizeof(struct gsl_spf_ss_group));
+		if (_gsl_glb_mdf_info.ss_groups == NULL)
+			return AR_ENOMEMORY;
 
-		if (_gsl_glb_mdf_info.ss_groups == NULL) {
-			rc = AR_ENOMEMORY;
-			return rc;
-		}
-
-		_gsl_glb_mdf_info.ss_groups[0].master_proc = AR_DEFAULT_DSP;
+		_gsl_glb_mdf_info.num_ss_groups = 1;
+		_gsl_glb_mdf_info.ss_groups[0].master_proc =
+						GSL_MDF_NO_ACDB_CFG_MASTER_PROC;
 		_gsl_glb_mdf_info.ss_groups[0].ss_mask =
-						GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
-		_gsl_glb_mdf_info.ss_groups[0].loaned_mem_sz = 0;
+			GSL_GET_SPF_SS_MASK(GSL_MDF_NO_ACDB_CFG_MASTER_PROC);
 		_gsl_glb_mdf_info.master_proc_mask =
-						GSL_GET_SPF_SS_MASK(AR_DEFAULT_DSP);
+			GSL_GET_SPF_SS_MASK(GSL_MDF_NO_ACDB_CFG_MASTER_PROC);
+		_gsl_glb_mdf_info.default_master_proc =
+						GSL_MDF_NO_ACDB_CFG_MASTER_PROC;
+		/*
+		 * GSL_INFO is compiled out without GSL_DEBUG_ENABLE, use AR_LOG_INFO
+		 * so that the master proc selection is always part of the default logs.
+		 */
+		AR_LOG_INFO(GSL_LOG_TAG,
+			"no MDF data in ACDB, using master proc id %u",
+			_gsl_glb_mdf_info.default_master_proc);
 
 		return AR_EOK;
 	}
 
+	if (acdb_rsp.buf_size == 0) {
+		GSL_ERR("ACDB returned empty MDF data");
+		return AR_EBADPARAM;
+	}
 	acdb_rsp.buf = gsl_mem_zalloc(acdb_rsp.buf_size);
 	if (!acdb_rsp.buf) {
 		rc = AR_ENOMEMORY;
@@ -266,91 +434,50 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 		goto exit;
 	}
 
-	tmp_p = (uint32_t *)acdb_rsp.buf;
+	pos = (uint8_t *)acdb_rsp.buf;
+	buf_end = pos + acdb_rsp.buf_size;
+
 	/* MID */
-	if (*tmp_p++ != GSL_MULTI_DSP_FWK_DATA_MID) {
-		GSL_ERR("got incorrect MID from ACDB %d", *((uint32_t *)acdb_rsp.buf));
+	if ((size_t)(buf_end - pos) < sizeof(uint32_t) ||
+		*(uint32_t *)pos != GSL_MULTI_DSP_FWK_DATA_MID) {
+		GSL_ERR("got incorrect MID from ACDB, size %u", acdb_rsp.buf_size);
+		rc = AR_EBADPARAM;
 		goto exit;
 	}
+	pos += sizeof(uint32_t);
 
-	acdb_rsp.buf_size -= 4; /* PARAM ID GSL_MULTI_DSP_FWK_DATA_MID size */
-	while (acdb_rsp.buf_size > 0) {
-		if (*tmp_p == PARAM_ID_PROC_GROUP_INFO_PARAMS) {
-			tmp_pos = tmp_p;
-			++tmp_p; /* Skip Param ID */
-			++tmp_p; /* skip SIZE */
-			grps = (struct proc_group_info_params_t *)tmp_p;
-			_gsl_glb_mdf_info.num_ss_groups = grps->num_proc_groups;
-
-			_gsl_glb_mdf_info.ss_groups = gsl_mem_zalloc(
-							grps->num_proc_groups *
-							sizeof(struct gsl_spf_ss_group));
-
-			if (_gsl_glb_mdf_info.ss_groups == NULL) {
-				rc = AR_ENOMEMORY;
-				goto exit;
-			}
-
-			/* make p point to group list */
-			p = (struct  per_group_shmem_info_t *)((uint8_t *)grps +
-				sizeof(struct proc_group_info_params_t));
-			for (; i < grps->num_proc_groups; ++i) {
-				_gsl_glb_mdf_info.ss_groups[i].ss_mask = 0;
-				_gsl_glb_mdf_info.ss_groups[i].master_proc = p->master_proc;
-				_gsl_glb_mdf_info.ss_groups[i].ss_mask |=
-								GSL_GET_SPF_SS_MASK(p->master_proc);
-				_gsl_glb_mdf_info.master_proc_mask |=
-								GSL_GET_SPF_SS_MASK(p->master_proc);
-				for (j = 0; j < p->num_satellite_procs; ++j) {
-					_gsl_glb_mdf_info.ss_groups[i].ss_mask |=
-						GSL_GET_SPF_SS_MASK(p->satellite_proc_ids[j]);
-				}
-				/* store the client loaned mem size for this group */
-				_gsl_glb_mdf_info.ss_groups[i].loaned_mem_sz = p->shmem_size;
-
-				/* add this group's subsystems to global supported ss mask */
-
-				/* move p forward to next  processor group */
-				p = (struct per_group_shmem_info_t *)((uint8_t *)p +
-					sizeof(struct per_group_shmem_info_t) +
-					p->num_satellite_procs * sizeof(uint32_t));
-			}
-			acdb_rsp.buf_size -= ((void *)p - (void *)tmp_pos);
-			tmp_p = (uint32_t *)p;
-		} else if (*tmp_p == PARAM_ID_PROC_DOMAIN_INFO) {
-			tmp_pos = tmp_p;
-			++tmp_p; /* Skip Param ID */
-			++tmp_p; /* Skip Size */
-			pd = (struct proc_domain_info *)tmp_p;
-			_gsl_glb_mdf_info.num_procs = pd->num_procs;
-			_gsl_glb_mdf_info.pd_info = gsl_mem_zalloc(
-							pd->num_procs * sizeof(struct proc_domain_type));
-
-			if (_gsl_glb_mdf_info.pd_info == NULL) {
-				rc = AR_ENOMEMORY;
-				goto exit;
-			}
-			pt = pd->domain_type;
-			for (i = 0; i < pd->num_procs; ++i) {
-				_gsl_glb_mdf_info.pd_info[i].proc_id = pt->proc_id;
-				_gsl_glb_mdf_info.pd_info[i].proc_type = pt->proc_type;
-				++pt;
-			}
-			acdb_rsp.buf_size -= ((void *)pt - (void *)tmp_pos);
-			tmp_p = (uint32_t *)pt;
-		} else {
-			GSL_ERR("got incorrect PID from ACDB %d",
-					*((uint32_t *)acdb_rsp.buf));
+	while (pos < buf_end) {
+		/* each parameter starts with its param id and size */
+		if ((size_t)(buf_end - pos) < 2 * sizeof(uint32_t)) {
+			GSL_ERR("MDF data in ACDB is truncated");
+			rc = AR_EBADPARAM;
 			goto exit;
 		}
+		param_id = *(uint32_t *)pos;
+		pos += 2 * sizeof(uint32_t); /* skip param id and size */
+
+		if (param_id == PARAM_ID_PROC_GROUP_INFO_PARAMS && !got_groups) {
+			rc = gsl_mdf_utils_parse_proc_groups(&pos, buf_end);
+			got_groups = TRUE;
+		} else if (param_id == PARAM_ID_PROC_DOMAIN_INFO && !got_domains) {
+			rc = gsl_mdf_utils_parse_proc_domains(&pos, buf_end);
+			got_domains = TRUE;
+		} else {
+			GSL_ERR("got incorrect or duplicate PID 0x%x from ACDB", param_id);
+			rc = AR_EBADPARAM;
+		}
+		if (rc != AR_EOK)
+			goto exit;
 	}
-	if (grps == NULL) {
+
+	if (!got_groups) {
+		GSL_ERR("MDF data in ACDB has no proc group info, no master proc");
 		rc = AR_ENOTEXIST;
 		goto exit;
 	}
 	for (i = 0; i < _gsl_glb_mdf_info.num_procs; ++i) {
 		found = FALSE;
-		for (j = 0; j <  grps->num_proc_groups; ++j) {
+		for (j = 0; j < _gsl_glb_mdf_info.num_ss_groups; ++j) {
 			if ((GSL_TEST_SPF_SS_BIT(_gsl_glb_mdf_info.ss_groups[j].ss_mask,
 				_gsl_glb_mdf_info.pd_info[i].proc_id))) {
 					found = TRUE;
@@ -364,12 +491,18 @@ int32_t gsl_mdf_utils_get_supported_ss_info_from_acdb(void)
 		}
 	}
 
+	/* the master of the first group is the default master proc */
+	_gsl_glb_mdf_info.default_master_proc =
+				_gsl_glb_mdf_info.ss_groups[0].master_proc;
+	AR_LOG_INFO(GSL_LOG_TAG,
+		"MDF config from ACDB: %u group(s), default master proc id %u",
+		_gsl_glb_mdf_info.num_ss_groups,
+		_gsl_glb_mdf_info.default_master_proc);
+
 exit:
 	gsl_mem_free(acdb_rsp.buf);
-	if (rc && _gsl_glb_mdf_info.ss_groups)
-		 free(_gsl_glb_mdf_info.ss_groups);
-	if (rc && _gsl_glb_mdf_info.pd_info)
-		 free(_gsl_glb_mdf_info.pd_info);
+	if (rc != AR_EOK)
+		gsl_mdf_utils_reset_info();
 
 	return rc;
 }
@@ -650,10 +783,15 @@ int32_t gsl_mdf_utils_deregister_dynamic_pd(uint32_t ss_mask,
 
 int32_t gsl_mdf_utils_init(void)
 {
+	int32_t rc = AR_EOK;
+
 	if (!is_initialized) {
 		gsl_memset(&_gsl_glb_mdf_info, 0, sizeof(_gsl_glb_mdf_info));
-		is_initialized = TRUE;
-		return gsl_mdf_utils_get_supported_ss_info_from_acdb();
+		/* on failure the parser has released everything it allocated */
+		rc = gsl_mdf_utils_get_supported_ss_info_from_acdb();
+		if (rc == AR_EOK)
+			is_initialized = TRUE;
+		return rc;
 	}
 	return AR_EOK;
 }
@@ -665,9 +803,7 @@ int32_t gsl_mdf_utils_deinit(void)
 	if (is_initialized) {
 		is_initialized = FALSE;
 		rc = gsl_mdf_utils_shmem_free(AR_SUB_SYS_IDS_MASK);
-		gsl_mem_free(_gsl_glb_mdf_info.ss_groups);
-		gsl_mem_free(_gsl_glb_mdf_info.pd_info);
-		gsl_memset(&_gsl_glb_mdf_info, 0, sizeof(_gsl_glb_mdf_info));
+		gsl_mdf_utils_reset_info();
 	}
 	return rc;
 }

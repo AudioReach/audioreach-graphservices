@@ -15,6 +15,7 @@
   * @h2xml_title_date {08/01/2018}
   */
  #include "ar_osal_types.h"
+ #include "ar_osal_sys_id.h"
  #include "gsl_common.h"
 
 #define GSL_MULTI_DSP_FWK_DATA_MID 0x2005
@@ -47,7 +48,9 @@ struct per_group_shmem_info_t {
 	 */
 	uint32_t num_satellite_procs;
 
-	/** @h2xmle_description {Master proc in this group}
+	/** @h2xmle_description {Master proc in this group. Must be a valid proc id
+	 *  that is not part of any other group. The master of the first group is
+	 *  the default master proc.}
 	 * @h2xmle_default     {1}
 	 */
 	uint32_t master_proc;
@@ -170,6 +173,19 @@ bool_t gsl_mdf_utils_is_master_proc(uint32_t spf_ss_mask);
 uint32_t gsl_mdf_utils_get_master_proc_id(uint32_t spf_ss_mask);
 
 /*
+ * \brief Returns the default SPF master proc id.
+ *  This is the master proc of the first proc group in the MDF driver data
+ *  (GSL_MULTI_DSP_FWK_DATA_MID) of ACDB. It is used for operations that are
+ *  not bound to a particular subsystem, e.g. the initial routing of a graph.
+ *  If ACDB has no MDF driver data, a single DSP configuration is assumed
+ *  and the audio DSP is the default master.
+ *
+ * \return master proc id, AR_SUB_SYS_ID_INVALID if MDF utils is not
+ * initialized.
+ */
+uint32_t gsl_mdf_utils_get_default_master_proc(void);
+
+/*
  * \brief Looks up the spf susbsytem ids from ACDB
  *
  * \param[in] sg_list: subgraph id list comprising a graph
@@ -245,7 +261,10 @@ bool_t gsl_mdf_utils_get_dynamic_pd_state(uint32_t proc_id);
 
 /*
  * \brief initialize MDF utils, internally queries ACDB to get supported SS info
+ *  and the master proc(s). ACDB must be initialized before this call.
  *
+ * \return AR_EOK on success, AR_EBADPARAM if the MDF data in ACDB is invalid
+ * (bad master/satellite proc id or malformed data), error code otherwise.
  */
 int32_t gsl_mdf_utils_init(void);
 

@@ -63,6 +63,12 @@ extern "C" {
 */
 #define AR_SUB_SYS_IDS_MASK 0x83F
 
+/**
+* Deprecated: build time default master proc. GSL no longer uses it, the
+* default master proc is taken from the MDF data in ACDB at runtime, see
+* gsl_mdf_utils_get_default_master_proc(). It is only kept for existing users
+* and for the legacy ar_shmem_dsp_init().
+*/
 #ifdef MDSP_PROC
 #define AR_DEFAULT_DSP AR_MODEM_DSP
 #else

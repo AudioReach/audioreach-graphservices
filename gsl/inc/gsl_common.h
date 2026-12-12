@@ -31,6 +31,11 @@
 #define GSL_ALIGN_8BYTE(x) (((x) + 7) & (~7))
 #define GSL_PADDING_8BYTE_ALIGN(x)  ((((x) + 7) & 7) ^ 7)
 #define GSL_GPR_SRC_DOMAIN_ID GPR_IDS_DOMAIN_ID_APPS_V
+/*
+ * Deprecated: build time GPR destination domain. GSL no longer uses it, the
+ * default master proc is taken from the MDF data in ACDB at runtime, see
+ * gsl_mdf_utils_get_default_master_proc(). It is only kept for existing users.
+ */
 #ifdef MDSP_PROC
 #define GSL_GPR_DST_DOMAIN_ID GPR_IDS_DOMAIN_ID_MODEM_V
 #else
