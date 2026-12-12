@@ -47,7 +47,8 @@ struct per_group_shmem_info_t {
 	 */
 	uint32_t num_satellite_procs;
 
-	/** @h2xmle_description {Master proc in this group}
+	/** @h2xmle_description {Master proc in this group. Must be a valid proc id
+	 *  that is not part of any other group.}
 	 * @h2xmle_default     {1}
 	 */
 	uint32_t master_proc;
@@ -245,7 +246,10 @@ bool_t gsl_mdf_utils_get_dynamic_pd_state(uint32_t proc_id);
 
 /*
  * \brief initialize MDF utils, internally queries ACDB to get supported SS info
+ *  and the master proc(s). ACDB must be initialized before this call.
  *
+ * \return AR_EOK on success, AR_EBADPARAM if the MDF data in ACDB is invalid
+ * (bad master/satellite proc id or malformed data), error code otherwise.
  */
 int32_t gsl_mdf_utils_init(void);
 
