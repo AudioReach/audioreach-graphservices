@@ -418,15 +418,15 @@ int32_t ar_shmem_dsp_init_v2(uint32_t num_master_procs, const uint32_t *master_p
 /*
  *\brief ar_shmem_dsp_init
  *        Legacy entry point without a master proc list. It is kept so that
- *        existing callers keep working and uses the build time default master.
- *        New code should call ar_shmem_dsp_init_v2().
+ *        existing callers keep working and uses the audio DSP as the only
+ *        master. New code should call ar_shmem_dsp_init_v2().
  * \return
  * 0 -- Success
  *  Nonzero -- Failure
  */
 int32_t ar_shmem_dsp_init(void)
 {
-    uint32_t master_proc = AR_DEFAULT_DSP;
+    uint32_t master_proc = AR_AUDIO_DSP;
 
     return ar_shmem_dsp_init_v2(1, &master_proc);
 }
