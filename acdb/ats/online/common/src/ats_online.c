@@ -24,6 +24,9 @@
 #include "ats_command.h"
 #include "ar_osal_mutex.h"
 #include "acdb_common.h"
+#ifdef AR_ATS_USE_CUTILS
+#include <cutils/properties.h>
+#endif
 
 /*------------------------------------------
 * Defines and Constants
@@ -1276,6 +1279,16 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
     acdb_handle_t acdb_handle = NULL;
 
     *rsp_buf_bytes_filled = 0;
+
+#ifdef AR_ATS_USE_CUTILS
+    /* Replacing the active ACDB database is only allowed on debuggable builds */
+    if (!property_get_bool("ro.debuggable", 0))
+    {
+        ATS_ERR("Error[%d]: Database reinit is not permitted on "
+            "non-debuggable builds.", AR_EUNSUPPORTED);
+        return AR_EUNSUPPORTED;
+    }
+#endif
 
     req = ACDB_MALLOC(ats_cmd_selected_client_db_reinit_req_t, 1);
 
