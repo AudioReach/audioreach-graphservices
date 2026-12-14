@@ -1015,7 +1015,6 @@ int32_t ats_onc_reinit_acdb(
     uint32_t rsp_buf_size,
     uint32_t *rsp_buf_bytes_filled)
 {
-    __UNREFERENCED_PARAM(cmd_buf_size);
     __UNREFERENCED_PARAM(rsp_buf);
     __UNREFERENCED_PARAM(rsp_buf_size);
     __UNREFERENCED_PARAM(rsp_buf_bytes_filled);
@@ -1027,6 +1026,11 @@ int32_t ats_onc_reinit_acdb(
     AtsAcdbReinitReq *req = NULL;
     AtsGetTempPath path = { 0 };
 
+    if (IsNull(cmd_buf) || IsNull(rsp_buf_bytes_filled))
+    {
+        return AR_EBADPARAM;
+    }
+
     *rsp_buf_bytes_filled = 0;
 
     req = ACDB_MALLOC(AtsAcdbReinitReq, 1);
@@ -1036,6 +1040,15 @@ int32_t ats_onc_reinit_acdb(
         ATS_ERR("Error[%d]: Unable to allocate reinit"
             " request structure.", AR_ENOMEMORY);
         return AR_ENOMEMORY;
+    }
+
+    /* Validate buffer has space for num_files field */
+    if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: Insufficient buffer for num_files at offset %u",
+                status, offset);
+        goto end;
     }
 
     ACDB_MEM_CPY_SAFE(&req->acdb_files.num_files, sizeof(uint32_t),
@@ -1049,19 +1062,65 @@ int32_t ats_onc_reinit_acdb(
         goto end;
     }
 
+    /* Validate num_files against maximum allowed */
+    if (req->acdb_files.num_files > ACDB_MAX_FILE_ADD_LIMIT)
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: num_files (%u) exceeds maximum (%u)",
+                status, req->acdb_files.num_files, ACDB_MAX_FILE_ADD_LIMIT);
+        goto end;
+    }
+
     for (uint32_t i = 0; i < req->acdb_files.num_files; i++)
     {
+        /* Validate buffer has space for fileNameLen field */
+        if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: Insufficient buffer for fileNameLen[%u] at offset %u",
+                    status, i, offset);
+            goto end;
+        }
+
         ACDB_MEM_CPY_SAFE(
             &req->acdb_files.acdbFiles[i].fileNameLen, sizeof(uint32_t),
             &cmd_buf[offset], sizeof(uint32_t));
         offset += sizeof(uint32_t);
 
+        /* Validate fileNameLen against maximum allowed */
+        if (req->acdb_files.acdbFiles[i].fileNameLen > MAX_FILENAME_LENGTH)
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: fileNameLen (%u) exceeds maximum (%u)",
+                    status, req->acdb_files.acdbFiles[i].fileNameLen, MAX_FILENAME_LENGTH);
+            goto end;
+        }
+
+        /* Validate buffer has space for fileName payload */
+        if (offset > cmd_buf_size ||
+            req->acdb_files.acdbFiles[i].fileNameLen > cmd_buf_size - offset)
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: Insufficient buffer for fileName[%u] (%u bytes) at offset %u",
+                    status, i, req->acdb_files.acdbFiles[i].fileNameLen, offset);
+            goto end;
+        }
+
         ACDB_MEM_CPY_SAFE(
             &req->acdb_files.acdbFiles[i].fileName,
-            req->acdb_files.acdbFiles[i].fileNameLen,
+            MAX_FILENAME_LENGTH,
             &cmd_buf[offset],
             req->acdb_files.acdbFiles[i].fileNameLen);
         offset += req->acdb_files.acdbFiles[i].fileNameLen;
+    }
+
+    /* Validate buffer has space for is_delta_data_supported field */
+    if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: Insufficient buffer for is_delta_data_supported at offset %u",
+                status, offset);
+        goto end;
     }
 
     ACDB_MEM_CPY_SAFE(&req->is_delta_data_supported, sizeof(uint32_t),
@@ -1264,7 +1323,6 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
     uint32_t rsp_buf_size,
     uint32_t* rsp_buf_bytes_filled)
 {
-    __UNREFERENCED_PARAM(cmd_buf_size);
     __UNREFERENCED_PARAM(rsp_buf);
     __UNREFERENCED_PARAM(rsp_buf_size);
 
@@ -1274,6 +1332,11 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
     ats_cmd_selected_client_db_reinit_req_t* req = NULL;
     AtsGetTempPath path = { 0 };
     acdb_handle_t acdb_handle = NULL;
+
+    if (IsNull(cmd_buf) || IsNull(rsp_buf_bytes_filled))
+    {
+        return AR_EBADPARAM;
+    }
 
     *rsp_buf_bytes_filled = 0;
 
@@ -1286,7 +1349,25 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
         return AR_ENOMEMORY;
     }
 
+    /* Validate buffer has space for acdb_handle field */
+    if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: Insufficient buffer for acdb_handle at offset %u",
+                status, offset);
+        goto end;
+    }
+
     ATS_READ_SEEK_UI32(req->acdb_handle, cmd_buf, offset);
+
+    /* Validate buffer has space for num_files field */
+    if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: Insufficient buffer for num_files at offset %u",
+                status, offset);
+        goto end;
+    }
     ATS_READ_SEEK_UI32(req->acdb_files.num_files, cmd_buf, offset);
 
     if (0 == req->acdb_files.num_files)
@@ -1297,14 +1378,51 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
         goto end;
     }
 
+    /* Validate num_files against maximum allowed */
+    if (req->acdb_files.num_files > ACDB_MAX_FILE_ADD_LIMIT)
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: num_files (%u) exceeds maximum (%u)",
+                status, req->acdb_files.num_files, ACDB_MAX_FILE_ADD_LIMIT);
+        goto end;
+    }
+
     for (uint32_t i = 0; i < req->acdb_files.num_files; i++)
     {
+        /* Validate buffer has space for fileNameLen field */
+        if (offset > cmd_buf_size || cmd_buf_size - offset < sizeof(uint32_t))
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: Insufficient buffer for fileNameLen[%u] at offset %u",
+                    status, i, offset);
+            goto end;
+        }
+
         ATS_READ_SEEK_UI32(
             req->acdb_files.database_files[i].fileNameLen, cmd_buf, offset);
 
+        /* Validate fileNameLen against maximum allowed */
+        if (req->acdb_files.database_files[i].fileNameLen > MAX_FILENAME_LENGTH)
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: fileNameLen (%u) exceeds maximum (%u)",
+                    status, req->acdb_files.database_files[i].fileNameLen, MAX_FILENAME_LENGTH);
+            goto end;
+        }
+
+        /* Validate buffer has space for fileName payload */
+        if (offset > cmd_buf_size ||
+            req->acdb_files.database_files[i].fileNameLen > cmd_buf_size - offset)
+        {
+            status = AR_EBADPARAM;
+            ATS_ERR("Error[%d]: Insufficient buffer for fileName[%u] (%u bytes) at offset %u",
+                    status, i, req->acdb_files.database_files[i].fileNameLen, offset);
+            goto end;
+        }
+
         ACDB_MEM_CPY_SAFE(
             &req->acdb_files.database_files[i].fileName,
-            req->acdb_files.database_files[i].fileNameLen,
+            MAX_FILENAME_LENGTH,
             &cmd_buf[offset],
             req->acdb_files.database_files[i].fileNameLen);
         offset += req->acdb_files.database_files[i].fileNameLen;
