@@ -1570,7 +1570,7 @@ int32_t gsl_acdb_get_graph(const struct gsl_key_vector *gkv,
 	uint32_t cmd_struct_size, rsp_struct_size, num_dst_sgs;
 	int32_t rc, i, payload_size;
 	uint32_t num_of_subgraphs, *rsp_p, *sg_ids;
-        uint32_t row_header_size = 2U * sizeof(uint32_t);
+    uint32_t row_header_size = 2U * sizeof(uint32_t);
 
 	/* Populate command structure */
 	cmd_struct_size = sizeof(AcdbGraphKeyVector);
