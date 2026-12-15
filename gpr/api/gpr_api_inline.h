@@ -807,7 +807,7 @@ uint32_t __gpr_cmd_accept_command(gpr_packet_t *packet);
   See the code example for __gpr_cmd_register().
 
  */
-uint32_t __gpr_cmd_end_command(gpr_packet_t *packet, uint32_t status);
+uint32_t __gpr_cmd_end_command(uint32_t status);
 
 #ifdef __cplusplus
 }
