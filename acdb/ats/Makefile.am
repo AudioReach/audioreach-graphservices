@@ -44,7 +44,8 @@ AM_CFLAGS += -I ${srcdir}/inc \
 
 AM_CPPFLAGS = $(AM_CFLAGS)
 
-ats_headers = ./api/ats.h
+ats_headers = ./api/ats.h \
+              ./mcs/common/api/mcs_api.h
 
 ats_c_sources = ./src/ats.c \
                 ./src/ats_command.c \
