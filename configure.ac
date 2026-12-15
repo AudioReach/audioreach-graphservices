@@ -162,6 +162,26 @@ AS_IF([test "x${with_audio_dynamic_pd}" != "xno"], [
 AM_CONDITIONAL([AUDIO_DYNAMIC_PD_ENABLED],
     [test "x${with_audio_dynamic_pd}" = "xyes"])
 
+AC_ARG_WITH([pd-notifier],
+    AS_HELP_STRING([Enable PD notifier support (default is no)]),
+    [with_pd_notifier=$withval],
+    [with_pd_notifier=no])
+AM_CONDITIONAL([USE_PD_NOTIFIER], [test "x${with_pd_notifier}" = "xyes"])
+
+if test "x${with_pd_notifier}" = "xyes"; then
+    PKG_CHECK_MODULES([QMIF], [qmi-framework])
+    AC_SUBST([QMIF_CFLAGS])
+    AC_SUBST([QMIF_LIBS])
+
+    PKG_CHECK_MODULES([PDMAPPER], [pdmapper])
+    AC_SUBST([PDMAPPER_CFLAGS])
+    AC_SUBST([PDMAPPER_LIBS])
+
+    PKG_CHECK_MODULES([PDNOTIFIER], [pdnotifier])
+    AC_SUBST([PDNOTIFIER_CFLAGS])
+    AC_SUBST([PDNOTIFIER_LIBS])
+fi
+
 AC_ARG_WITH([mcs],
     AS_HELP_STRING([Enable MCS support (default is no)]),
     [with_mcs=$withval],

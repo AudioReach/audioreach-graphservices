@@ -80,6 +80,12 @@ endif
 
 libar_osal_la_LIBADD = -lrt -lpthread
 
+if USE_PD_NOTIFIER
+AM_CFLAGS += @QMIF_CFLAGS@ @PDMAPPER_CFLAGS@ @PDNOTIFIER_CFLAGS@
+libar_osal_la_LIBADD += @QMIF_LIBS@ @PDMAPPER_LIBS@ @PDNOTIFIER_LIBS@
+AM_CFLAGS += -DAR_OSAL_USE_PD_NOTIFIER
+endif
+
 if AUDIO_DYNAMIC_PD_ENABLED
 osal_c_sources += ./src/linux/qcom/dyn_pd/cdsp_dyn_pd_stub.c
 AM_CFLAGS += -DAR_OSAL_USE_DYNAMIC_PD $(FASTRPC_CFLAGS)
