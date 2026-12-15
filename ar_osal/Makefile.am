@@ -80,6 +80,12 @@ endif
 
 libar_osal_la_LIBADD = -lrt -lpthread
 
+if TARGET_AUDIO_DYNAMIC_PD_ENABLED
+osal_c_sources += ./src/linux/qcom/dyn_pd/cdsp_dyn_pd_stub.c
+AM_CFLAGS += -DAR_OSAL_USE_DYNAMIC_PD
+libar_osal_la_LIBADD += -ladsprpc
+endif
+
 if CUTILS_SUPPORTED
 libar_osal_la_LIBADD += -lcutils -llog
 AM_CFLAGS += -DAR_OSAL_USE_CUTILS

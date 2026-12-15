@@ -145,6 +145,13 @@ AC_ARG_WITH([msm_audio_ion_disable],
     [with_msm_audio_ion_disable=no])
 AM_CONDITIONAL([ION_DRIVER_NOT_SUPPORTED], [test "x${with_msm_audio_ion_disable}" = "xyes"])
 
+AC_ARG_WITH([audio-dynamic-pd],
+    AS_HELP_STRING([Enable Audio Dynamic PD support (default is disabled)]),
+    [with_audio_dynamic_pd=$withval],
+    [with_audio_dynamic_pd=disable])
+AM_CONDITIONAL([TARGET_AUDIO_DYNAMIC_PD_ENABLED],
+    [test "x${with_audio_dynamic_pd}" = "xenable"])
+
 AC_ARG_WITH([mcs],
     AS_HELP_STRING([Enable MCS support (default is no)]),
     [with_mcs=$withval],
