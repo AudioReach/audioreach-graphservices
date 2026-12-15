@@ -12,7 +12,15 @@ permissions:
 
 jobs:
   approve-exception:
+    # Cheap prefilter only; the action applies the exact-match rule
     if: >-
       github.event.issue.pull_request &&
       contains(github.event.comment.body, 'approve-breaking-change')
-    uses: AudioReach/audioreach-workflows/.github/workflows/armor-exception.yml@ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run ARMOR Exception Approval
+        uses: qualcomm-linux-stg/armor-checkers-staging/.github/actions/exception_approval@armor-exception
+        with:
+          commenter: ${{ github.event.comment.user.login }}
+          pr-number: ${{ github.event.issue.number }}
+          repository: ${{ github.repository }}
