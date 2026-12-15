@@ -88,6 +88,7 @@ spf_sources = ./api/apm/apm_api.h \
                 ./api/modules/media_fmt_api_ext.h \
                 ./api/modules/media_fmt_api.h \
                 ./api/modules/metadata_api.h \
+                ./api/modules/miqster_api.h \
                 ./api/modules/module_cmn_api.h \
                 ./api/modules/mp2_decoder_api.h \
                 ./api/modules/mp3_decoder_api.h \
