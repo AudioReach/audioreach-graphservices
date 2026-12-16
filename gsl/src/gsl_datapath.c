@@ -2193,7 +2193,7 @@ int32_t gsl_handle_read_buff_done(struct gsl_data_path_info *dp_info,
 
 	/* token is used differently for external mem */
 	if (GSL_DP_DATA_MODE(dp_info) != GSL_DATA_MODE_EXTERN_MEM) {
-		if (buff_idx > GSL_MAX_NUM_DATA_BUFFERS) {
+		if (buff_idx >= dp_info->config.num_buffs) {
 			GSL_VERBOSE("Buff_idx %d returned as token is invalid", buff_idx);
 			rc = AR_EBADPARAM;
 			goto free_pkt;
@@ -2313,7 +2313,7 @@ int32_t gsl_handle_write_buff_done(struct gsl_data_path_info *dp_info,
 
 	/* token is used differently for external mem */
 	if (GSL_DP_DATA_MODE(dp_info) != GSL_DATA_MODE_EXTERN_MEM) {
-		if (buff_idx > GSL_MAX_NUM_DATA_BUFFERS) {
+		if (buff_idx >= dp_info->config.num_buffs) {
 			GSL_VERBOSE("Buff_idx %d returned as token is invalid", buff_idx);
 			return AR_EBADPARAM;
 		}
