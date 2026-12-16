@@ -61,7 +61,7 @@ jobs:
               if (fs.statSync(fullPath).isFile()) {
                 const content = fs.readFileSync(fullPath, 'utf8').trim()
                 urls[entry] = content
-                console.log(`Loaded ${entry}: ${content}`)
+                console.log(`Loaded ${entry}`)
               }
             }
 
@@ -69,7 +69,17 @@ jobs:
               throw new Error('No valid presigned URL files found')
             }
 
-            core.setOutput('build_urls', JSON.stringify(urls))
+            // Pass on the gateway URLs only. A presigned URL is a credential and
+            // would show in the log of the job that gets it as an input, so it
+            // is kept just for the images that have no gateway URL
+            const picked = {}
+            for (const [name, url] of Object.entries(urls)) {
+              const gateway = name.replace(/^presigned_url_/, 'lava_url_')
+              if (name.startsWith('presigned_url_') && urls[gateway]) continue
+              picked[name] = url
+            }
+
+            core.setOutput('build_urls', JSON.stringify(picked))
 
       - name: Re-upload presigned URL artifacts
         uses: actions/upload-artifact@v4
