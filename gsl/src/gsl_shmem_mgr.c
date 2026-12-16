@@ -230,6 +230,12 @@ static uint32_t gsl_shmem_gpr_callback(gpr_packet_t *packet, void *cb_data)
 
 	cb_data; /* Referencing to keep compiler happy */
 
+	if (master_proc > AR_SUB_SYS_ID_LAST) {
+		/* src_domain_id is ADSP-supplied, reject out-of-range ids */
+		__gpr_cmd_free(packet);
+		return 0;
+	}
+
 	if (ctxt[master_proc] != NULL) {
 		if (ctxt[master_proc]->sig.gpr_packet) {
 			// if there was a pending gpr packet that never got consumed
