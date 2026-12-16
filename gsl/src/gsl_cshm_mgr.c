@@ -245,24 +245,51 @@ exit:
     return rc;
 }
 
-cshm_info_t* gsl_get_mem_info(uint32_t index)
+/* Caller must hold cshm_list_lock. Entry must also match the requested mem_id. */
+static cshm_info_t* gsl_find_mem_info_locked(gsl_mem_id_t mem_id)
 {
-    if ( index >= 0 && index < cshm_ctx_glb.num_max_cshm_list) {
-       return cshm_ctx_glb.cshm_info_list[index];
+    uint32_t index = to_gsl_cshm_indx(mem_id);
+    cshm_info_t *info = NULL;
+
+    if (!is_valid_gsl_mem_id(mem_id) || index >= cshm_ctx_glb.num_max_cshm_list)
+        return NULL;
+    info = cshm_ctx_glb.cshm_info_list[index];
+    if (info != NULL && info->mem_id != (uint32_t)mem_id)
+        return NULL;
+    return info;
+}
+
+/* Caller must hold cshm_list_lock. */
+static int32_t gsl_rem_mem_info_locked(uint32_t index)
+{
+    int32_t rc = AR_EFAILED;
+
+    if ( index < cshm_ctx_glb.num_max_cshm_list &&
+         cshm_ctx_glb.cshm_info_list[index] != NULL) {
+        gsl_mem_free(cshm_ctx_glb.cshm_info_list[index]);
+        cshm_ctx_glb.cshm_info_list[index] = NULL;
+        rc = AR_EOK;
     }
-    return NULL;
+    return rc;
+}
+
+cshm_info_t* gsl_get_mem_info(gsl_mem_id_t mem_id)
+{
+    cshm_info_t *info = NULL;
+
+    GSL_MUTEX_LOCK(cshm_ctx_glb.cshm_list_lock);
+    info = gsl_find_mem_info_locked(mem_id);
+    GSL_MUTEX_UNLOCK(cshm_ctx_glb.cshm_list_lock);
+    return info;
 }
 
 int32_t gsl_rem_mem_info(uint32_t index)
 {
     int32_t rc = AR_EFAILED;
 
-    if ( index >= 0 && index < cshm_ctx_glb.num_max_cshm_list &&
-         cshm_ctx_glb.cshm_info_list[index] != NULL) {
-        gsl_mem_free(cshm_ctx_glb.cshm_info_list[index]);
-        cshm_ctx_glb.cshm_info_list[index] = NULL;
-        rc = AR_EOK;
-    }
+    GSL_MUTEX_LOCK(cshm_ctx_glb.cshm_list_lock);
+    rc = gsl_rem_mem_info_locked(index);
+    GSL_MUTEX_UNLOCK(cshm_ctx_glb.cshm_list_lock);
     return rc;
 }
 
@@ -545,23 +572,11 @@ int32_t gsl_cshm_alloc(uint32_t size, gsl_cshm_info_t *info)
         GSL_ERR("Failed to map page with spf error %d", rc);
         goto free_shm_mem;
     }
-    rc = gsl_add_mem_info(client_shm_info);
-    if (rc) {
-        GSL_ERR("adding client info failed %d", rc);
-        goto unmap_with_spf;
-    }
+    /* entry was already registered by gsl_get_mem_id() */
     info->mem_id = client_shm_info->mem_id;
     info->fd = shmem_info->ipa_lsw;
     goto exit;
 
-
-unmap_with_spf:
-    if (shmem_info != NULL) {
-        rc1 = gsl_cshm_unmap_to_spf(shmem_info, client_shm_info->mem_id);
-        if (rc1) {
-            GSL_ERR("unmapping shared memory with mem_id %d failed %d", client_shm_info->mem_id, rc1);
-        }
-    }
 free_shm_mem:
     if (shmem_info != NULL)
         ar_shmem_free(shmem_info);
@@ -592,8 +607,9 @@ int32_t gsl_cshm_dealloc(gsl_mem_id_t mem_id)
     cshm_info_t *client_shm_info = NULL;
 
     GSL_INFO("Enter: mem_id 0x%x", mem_id);
-    if (!is_valid_gsl_mem_id(mem_id) ||
-       (client_shm_info = gsl_get_mem_info(to_gsl_cshm_indx(mem_id))) == NULL) {
+    /* hold the list lock so concurrent deallocs cannot free the same entry */
+    GSL_MUTEX_LOCK(cshm_ctx_glb.cshm_list_lock);
+    if ((client_shm_info = gsl_find_mem_info_locked(mem_id)) == NULL) {
         GSL_ERR("invalid mem_id %d", mem_id);
         rc = AR_EBADPARAM;
         goto exit;
@@ -611,13 +627,14 @@ release_mem:
     ar_shmem_free(client_shm_info->mem_info);
     gsl_mem_free(client_shm_info->mem_info->sys_id);
     gsl_mem_free(client_shm_info->mem_info);
-    rc = gsl_rem_mem_info(to_gsl_cshm_indx(mem_id));
+    rc = gsl_rem_mem_info_locked(to_gsl_cshm_indx(mem_id));
     if (rc) {
         GSL_ERR("removing client info with mem_id %d failed %d", mem_id, rc);
         goto exit;
     }
 
 exit:
+    GSL_MUTEX_UNLOCK(cshm_ctx_glb.cshm_list_lock);
     return rc;
 }
 
@@ -627,8 +644,7 @@ int32_t gsl_cshm_msg(gsl_mem_id_t  mem_id, uint32_t  offset, uint32_t  length, u
     int32_t rc = AR_EOK;
     cshm_info_t *client_shm_info = NULL;
 
-    if (!is_valid_gsl_mem_id(mem_id) ||
-        (client_shm_info = gsl_get_mem_info(to_gsl_cshm_indx(mem_id))) == NULL) {
+    if ((client_shm_info = gsl_get_mem_info(mem_id)) == NULL) {
         GSL_ERR("invalid mem_id 0x%x", mem_id);
         rc = AR_EBADPARAM;
         goto exit;
