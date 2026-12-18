@@ -141,6 +141,7 @@ spf_sources = ./api/apm/apm_api.h \
                 ./api/modules/mma_api.h \
                 ./api/modules/sound_dose_api.h \
                 ./api/modules/sdz_api.h \
+                ./api/modules/rx_haptics_shmem_api.h \
                 ./api/modules/fnn_plus_calibration_api_fvxv.h
 
 asps_sources =  ./api/asps/asps_ads_usecase_api.h \
