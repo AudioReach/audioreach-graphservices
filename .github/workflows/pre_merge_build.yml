@@ -39,13 +39,16 @@ jobs:
       pr_ref: ${{ github.event.pull_request.head.ref }}
       pr_repo: ${{ github.event.pull_request.head.repo.full_name }}
 
+  # The image is only repacked for the targets that are tested on the boards,
+  # a repacked image of a target without a test is never used.
   process_image:
-    needs: [load_parameters, build]
+    needs: [build, filter_test_matrix]
+    if: ${{ needs.filter_test_matrix.outputs.test_matrix != '[]' }}
     uses: Audioreach/audioreach-workflows/.github/workflows/process_image.yml@master
     secrets: inherit
     with:
       event_name: ${{ github.event_name }}
-      build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
+      build_matrix: ${{ needs.filter_test_matrix.outputs.test_matrix }}
       pr_ref: ${{ github.event.pull_request.head.ref }}
       pr_repo: ${{ github.event.pull_request.head.repo.full_name }}
 
