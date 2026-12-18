@@ -11,13 +11,13 @@
 
 ar_depends_on_build() {
     local list="${GITHUB_WORKSPACE}/depends-on.txt"
-    local script="${BUILD_SCRIPT:-ci/build.sh}" opts ref repo pr dep args dst
+    local script="${BUILD_SCRIPT:-ci/qcom_build.sh}" opts ref repo pr dep args dst
 
     [ -s "${list}" ] || return 0
     mkdir -p "${GITHUB_WORKSPACE}/build"
 
-    # The per-target scripts of a repository read ci/rpi_build_options.txt for the Raspberry Pi
-    # and ci/build_options.txt otherwise, the same as the workflow does for this job.
+    # The build scripts of a repository read ci/rpi_build_options.txt for the Raspberry Pi
+    # and ci/build_options.txt otherwise.
     opts=ci/build_options.txt
     [ "${script##*/}" = rpi_build.sh ] && opts=ci/rpi_build_options.txt
 

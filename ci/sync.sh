@@ -8,7 +8,7 @@
 #
 # Lists the pull requests that the description names with
 # "Depends-on: owner/repo#number" in ${GITHUB_WORKSPACE}/depends-on.txt, one
-# per line, for ci/build.sh. A repository has to be listed in
+# per line, for the build scripts. A repository has to be listed in
 # ci/dependencies.txt of the BASE branch, so that a pull request cannot
 # allow-list a repository for itself. Without a Depends-on line this does
 # nothing. See ci/DEPENDS_ON.md.
