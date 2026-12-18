@@ -2,5 +2,6 @@
 # pull request description (see DEPENDS_ON.md). One "owner/repo" per line.
 # Read from the base branch, so a pull request cannot allow-list a repository
 # for itself. A missing or empty file turns Depends-on off.
-AudioReach/audioreach-conf
-AudioReach/audioreach-audio-utils
+#
+# The meta-audioreach recipe of this repository does not depend on another
+# AudioReach repository, so none is listed yet. Add one when it does.
