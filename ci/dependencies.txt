@@ -1,0 +1,7 @@
+# Repositories whose pull requests may be named in a "Depends-on:" line of a
+# pull request description (see DEPENDS_ON.md). One "owner/repo" per line.
+# Read from the base branch, so a pull request cannot allow-list a repository
+# for itself. A missing or empty file turns Depends-on off.
+#
+# The meta-audioreach recipe of this repository does not depend on another
+# AudioReach repository, so none is listed yet. Add one when it does.
