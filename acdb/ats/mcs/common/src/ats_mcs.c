@@ -792,8 +792,6 @@ int32_t mcs_stop_2(
     uint32_t rsp_buf_size,
     uint32_t* rsp_buf_bytes_filled)
 {
-    __UNREFERENCED_PARAM(cmd_buf);
-    __UNREFERENCED_PARAM(cmd_buf_size);
     __UNREFERENCED_PARAM(rsp_buf);
     __UNREFERENCED_PARAM(rsp_buf_size);
     __UNREFERENCED_PARAM(rsp_buf_bytes_filled);
@@ -802,7 +800,23 @@ int32_t mcs_stop_2(
     uint32_t offset = 0;
     mcs_session_handles_t req = { 0 };
 
+    if (IsNull(cmd_buf) || cmd_buf_size < sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: Invalid stop request buffer.", status);
+        return status;
+    }
+
     ATS_READ_SEEK_UI32(req.num_handles, cmd_buf, offset);
+
+    if (req.num_handles > (cmd_buf_size - offset) / sizeof(uint32_t))
+    {
+        status = AR_EBADPARAM;
+        ATS_ERR("Error[%d]: num_handles %u exceeds command buffer size %u",
+            status, req.num_handles, cmd_buf_size);
+        return status;
+    }
+
     req.handles = (uint32_t*)(cmd_buf + offset);
 
     ATS_INFO("Stopping MCS media session(s)");
