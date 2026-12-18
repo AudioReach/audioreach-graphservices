@@ -10,6 +10,15 @@ on:
     branches: [master]
     paths-ignore:
       - '.github/**'
+      - '**/*.md'
+      - 'LICENSE'
+
+# A new push to a pull request supersedes the run of the previous one, so
+# stop it instead of paying for builds and image processing nobody will use.
+# Manual runs get their own group and are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   load_parameters:
