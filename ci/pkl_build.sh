@@ -6,6 +6,8 @@ set -ex
 echo "Running build script..."
 # Build/Compile audioreach-graphservices
 source ${GITHUB_WORKSPACE}/install/environment-setup-armv8-6a-qcom-linux
+# Build the pull requests named by "Depends-on:" (see ci/DEPENDS_ON.md)
+source "$(dirname "${BASH_SOURCE[0]}")/depends_on.sh"
 
 # make sure we are in the right directory
 cd ${GITHUB_WORKSPACE}
