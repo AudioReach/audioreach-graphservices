@@ -14,6 +14,6 @@ cd ${GITHUB_WORKSPACE}
 autoreconf -Wcross --verbose --install --force --exclude=autopoint
 autoconf --force
 # Run the configure script with the specified arguments
-./configure ${BUILD_ARGS}
+./configure ${BUILD_ARGS} --with-mdsp-proc
 # make
 make DESTDIR=${GITHUB_WORKSPACE}/build install
