@@ -6635,6 +6635,8 @@ int32_t GetVcpmCalibrationKeyIDTable(AcdbVcpmBlobInfo *vcpm_info,
         return status;
     }
 
+    vcpm_info->current_cal_key_vector_info.num_keys = num_keys;
+    vcpm_info->current_cal_key_vector_info.offset_cal_key_id_table = offset;
     sz_key_table = num_keys * sizeof(uint32_t);
 
     switch (vcpm_info->op)
@@ -6719,6 +6721,8 @@ int32_t GetVcpmCalibrationKeyValueTable(AcdbVcpmBlobInfo *vcpm_info, uint32_t ta
         return status;
     }
 
+    vcpm_info->current_cal_key_vector_info.offset_cal_key_value_table = offset
+        + sizeof(uint32_t);//Skip num_entries which is always 1
     sz_key_table = num_keys * sizeof(uint32_t);
 
     switch (vcpm_info->op)
@@ -6968,6 +6972,48 @@ int32_t GetVcpmModuleParamPair(
     return status;
 }
 
+int32_t GetVcpmModuleVoiceCkv(AcdbMiidPidPair* id_pair, AcdbVcpmKvInfo* ckv_info, AcdbGraphKeyVector* ckv)
+{
+    int32_t status = AR_EOK;
+    uint32_t* key_id_list = NULL;
+    uint32_t* value_id_list = NULL;
+
+    /* ckv->graph_key_vector must already be allocated or pointing to a buffer
+     * with enough space before using this function */
+    ckv->num_keys = ckv_info->num_keys;
+
+    if (ckv_info->num_keys == 0)
+        return AR_EOK;
+
+    status = FileManGetFilePointer2((void**)&key_id_list, ckv_info->offset_cal_key_id_table);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Failed get voice ckv key id list value list for instance 0x%x parameter 0x%x",
+            status, id_pair->module_iid, id_pair->parameter_id);
+        return status;
+    }
+
+    status = FileManGetFilePointer2((void**)&value_id_list, ckv_info->offset_cal_key_value_table);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Failed get voice ckv key id list value list for instance 0x%x parameter 0x%x",
+            status, id_pair->module_iid, id_pair->parameter_id);
+        return status;
+    }
+
+    //Write Key Vector
+    status = AcdbZip1(ckv_info->num_keys, key_id_list,
+        ckv_info->num_keys, value_id_list,
+        ckv_info->num_keys * 2, (uint32_t*)ckv->graph_key_vector);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Failed to zip key id and value id list for instance 0x%x parameter 0x%x", status);
+        return status;
+    }
+
+    return status;
+}
+
 int32_t GetVcpmParamPayload(
     AcdbVcpmBlobInfo *vcpm_info, AcdbMiidPidPair *id_pair,
     AcdbVcpmParamInfo *param_info, bool_t is_offloaded_param,
@@ -6996,6 +7042,22 @@ int32_t GetVcpmParamPayload(
     }
 
     persist_type = (AcdbDataPersistanceType)param_info->is_persistent;
+    kv.graph_key_vector = (AcdbKeyValuePair*)vcpm_info->current_cal_key_vector_info.key_vector;
+
+    if (vcpm_info->current_cal_key_vector_info.num_keys > GLB_BUF_3_LENGTH)
+    {
+        ACDB_ERR("Error[%d]: Not enough memory to store module voice ckv for instance 0x%x parameter 0x%x",
+            status, id_pair->module_iid, id_pair->parameter_id);
+        return AR_ENOMEMORY;
+    }
+
+    status = GetVcpmModuleVoiceCkv(id_pair, &vcpm_info->current_cal_key_vector_info, &kv);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Failed to get module voice ckv for instance 0x%x parameter 0x%x",
+            status, id_pair->module_iid, id_pair->parameter_id);
+        return status;
+    }
 
     if (is_offloaded_param)
     {
@@ -7388,6 +7450,14 @@ int32_t GetVcpmCalDataObject(AcdbVcpmBlobInfo *vcpm_info, uint32_t *cal_obj_size
         //vcpm_info->chunk_subgraph_info.offset += sizeof(uint32_t);
 	}
 
+    status = GetVcpmCalibrationKeyValueTable(vcpm_info,
+        offset_vcpm_ckv_lut, rsp, tot_cal_size);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Unable to get CKV LUT", status);
+        return status;
+    }
+
     for (uint32_t i = 0; i < data_obj.num_data_offsets; i++)
     {
         should_skip_param = FALSE;
@@ -7545,15 +7615,6 @@ int32_t GetVcpmCalDataObject(AcdbVcpmBlobInfo *vcpm_info, uint32_t *cal_obj_size
         //    sizeof(uint32_t), &data_obj.num_data_offsets, sizeof(uint32_t));
     }
 
-    status = GetVcpmCalibrationKeyValueTable(vcpm_info,
-        offset_vcpm_ckv_lut, rsp, tot_cal_size);
-    if (AR_FAILED(status))
-    {
-        ACDB_ERR("Error[%d]: Unable to get CKV LUT", status);
-        return status;
-    }
-
-
     return status;
 }
 
@@ -7606,6 +7667,14 @@ int32_t GetVcpmCalibrationDataTable(AcdbVcpmBlobInfo *vcpm_info,
         return AR_EOK;
     }
 
+    status = GetVcpmCalibrationKeyIDTable(vcpm_info,
+        offset_voice_key_table, rsp, tot_cal_size);
+    if (AR_FAILED(status))
+    {
+        ACDB_ERR("Error[%d]: Failed to read get calibration key id table.", status);
+        return status;
+    }
+
     //Make room to write header and remember table offset
     if (vcpm_info->op == ACDB_OP_GET_DATA)
     {
@@ -7655,14 +7724,6 @@ int32_t GetVcpmCalibrationDataTable(AcdbVcpmBlobInfo *vcpm_info,
             *has_data = FALSE;
 
         return AR_EOK;
-    }
-
-    status = GetVcpmCalibrationKeyIDTable(vcpm_info,
-        offset_voice_key_table, rsp, tot_cal_size);
-    if (AR_FAILED(status))
-    {
-        ACDB_ERR("Error[%d]: Failed to read get calibration key id table.", status);
-        return status;
     }
 
     /* Size of the CKV Data Table is the size of the header:
@@ -7978,6 +8039,7 @@ int32_t BuildVcpmBlob(AcdbVcpmBlobInfo *vcpm_info,
         return status;
     }
 
+    /** Declare the global scratch buffers that are being used in subsequent calls here*/
     ACDB_CLEAR_BUFFER(glb_buf_1);
     vcpm_info->referenced_iid_list.count = 0;
     vcpm_info->referenced_iid_list.list = &glb_buf_1[0];
@@ -7989,6 +8051,9 @@ int32_t BuildVcpmBlob(AcdbVcpmBlobInfo *vcpm_info,
 
     vcpm_info->ckv_data_table_offset_list.count = 0;
     vcpm_info->ckv_data_table_offset_list.list = &glb_buf_3[GLB_BUF_3_LENGTH/2];
+
+    /* the current key vector used for retrieving heap data */
+    vcpm_info->current_cal_key_vector_info.key_vector = &glb_buf_1[GLB_BUF_1_LENGTH/2];
 
     status = GetVcpmSubgraphChunkInfo(
 		vcpm_info, file_offset, &subgraph_cal_table_header, rsp, tot_cal_size);
@@ -11153,53 +11218,7 @@ int32_t AcdbCmdGetTagsFromGkv(AcdbCmdGetTagsFromGkvReq *req, AcdbCmdGetTagsFromG
 
 /**
 * \brief
-*		Interleaves two lists. If List 1 is [1 2 3 4] and List 2 is [5 6 7 8]
-*       The resulting list is List[1 5 2 6 3 7 4 8]
-*
-* Note: An inplace shuffle can be used zip within the same array
-*
-* \param[in] num_elem_1: Number of elements in list 1
-* \param[in] list_1: List to be interleaved with list 2
-* \param[in] num_elem_2: Number of elements in list 2
-* \param[in] list_2: List to be interleaved with list 1
-* \param[in] num_elem_3: Number of elements in list 3
-* \param[in/out] list_3: The interleaved list
-* \return 0 on success, and non-zero on failure
-*/
-int32_t AcdbZip1(uint32_t num_elem_1, uint32_t *list_1,
-    uint32_t num_elem_2, uint32_t *list_2,
-    uint32_t num_elem_3, uint32_t *list_3)
-{
-    if (num_elem_1 != num_elem_2)
-        return AR_EBADPARAM;
-
-    if(IsNull(list_1) || IsNull(list_2))
-        return AR_EBADPARAM;
-
-    if(num_elem_3 != num_elem_1 + num_elem_2)
-        return AR_EBADPARAM;
-
-    uint32_t index_1 = 0, index_2 = 0;
-    for (uint32_t i = 0; i < num_elem_3 ; i++)
-    {
-        if (i % 2 == 0)
-        {
-            list_3[i] = list_1[index_1];
-            index_1++;
-        }
-        else
-        {
-            list_3[i] = list_2[index_2];
-            index_2++;
-        }
-    }
-
-    return AR_EOK;
-}
-
-/**
-* \brief
-*		Checks for the existence of a CKV within the lookup table
+*		Checks for the existance of a CKV within the lookup table
 *
 * \param[in] kv_list: contains the key id and value lists that are
 *            used to compare against an entry in the lookup table
