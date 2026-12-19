@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   load_parameters:
-    uses: Audioreach/audioreach-workflows/.github/workflows/loading.yml@master
+    uses: Audioreach/audioreach-workflows/.github/workflows/loading.yml@ci-workflow-improvements-test
     with:
       event_name: ${{ github.event_name }}
       pr_ref: ${{ github.event.pull_request.head.ref }}
@@ -30,7 +30,7 @@ jobs:
 
   build:
     needs: load_parameters
-    uses: Audioreach/audioreach-workflows/.github/workflows/build.yml@master
+    uses: Audioreach/audioreach-workflows/.github/workflows/build.yml@ci-workflow-improvements-test
     secrets: inherit
     with:
       build_args: ${{ needs.load_parameters.outputs.build_args }}
@@ -44,7 +44,7 @@ jobs:
   process_image:
     needs: [build, filter_test_matrix]
     if: ${{ needs.filter_test_matrix.outputs.test_matrix != '[]' }}
-    uses: Audioreach/audioreach-workflows/.github/workflows/process_image.yml@master
+    uses: Audioreach/audioreach-workflows/.github/workflows/process_image.yml@ci-workflow-improvements-test
     secrets: inherit
     with:
       event_name: ${{ github.event_name }}
