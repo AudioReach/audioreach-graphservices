@@ -9970,7 +9970,8 @@ int32_t AcdbGetAmdbProcRegData(
 
     for (uint32_t j = 0; j < proc_reg_data->module_count; j++)
     {
-        if (*blob_offset > expected_size)
+        if (*blob_offset + data_size > expected_size ||
+            *blob_offset + data_size < *blob_offset)
             return AR_ENEEDMORE;
 
         moudule_reg_data_start = (uint8_t*)module_reg_data
