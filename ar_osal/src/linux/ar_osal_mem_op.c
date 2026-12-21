@@ -27,10 +27,14 @@ _IRQL_requires_max_(DISPATCH_LEVEL)
 int32_t ar_mem_cpy(_Inout_ void* dest, _In_ size_t dest_size, _In_ const void* src, _In_ size_t size)
 {
     int32_t cStatus = AR_EOK;
-    if (NULL == dest || NULL == src || 0 == dest_size || 0 == size ||
-        dest_size < size) {
+    if (NULL == dest || NULL == src || 0 == dest_size || 0 == size) {
         cStatus = AR_EBADPARAM;
         goto end;
+    }
+    /* Never write more than dest_size bytes; report truncation. */
+    if (dest_size < size) {
+        cStatus = AR_EBADPARAM;
+        size = dest_size;
     }
     memcpy(dest, src, size);
 end:
