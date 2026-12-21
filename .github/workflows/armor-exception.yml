@@ -3,6 +3,12 @@ name: ARMOR Exception Approval
 on:
   issue_comment:
     types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Number of the pull request to approve the exception for
+        required: true
+        type: string
 
 permissions:
   issues: write
@@ -12,15 +18,17 @@ permissions:
 
 jobs:
   approve-exception:
-    # Cheap prefilter only; the action applies the exact-match rule
+    # Cheap prefilter only; the action applies the exact-match rule. A manual
+    # run has no comment to filter, the action still checks who runs it.
     if: >-
-      github.event.issue.pull_request &&
-      contains(github.event.comment.body, 'approve-breaking-change')
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.pull_request &&
+      contains(github.event.comment.body, 'approve-breaking-change'))
     runs-on: ubuntu-latest
     steps:
       - name: Run ARMOR Exception Approval
         uses: qualcomm-linux-stg/armor-checkers-staging/.github/actions/exception_approval@armor-exception
         with:
-          commenter: ${{ github.event.comment.user.login }}
-          pr-number: ${{ github.event.issue.number }}
+          commenter: ${{ github.event.comment.user.login || github.actor }}
+          pr-number: ${{ github.event.issue.number || inputs.pr_number }}
           repository: ${{ github.repository }}
