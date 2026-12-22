@@ -145,6 +145,43 @@ AC_ARG_WITH([msm_audio_ion_disable],
     [with_msm_audio_ion_disable=no])
 AM_CONDITIONAL([ION_DRIVER_NOT_SUPPORTED], [test "x${with_msm_audio_ion_disable}" = "xyes"])
 
+AC_ARG_WITH([audio-dynamic-pd],
+    AS_HELP_STRING([--with-audio-dynamic-pd],
+        [Enable audio dynamic PD support (default is auto)]),
+    [with_audio_dynamic_pd=$withval],
+    [with_audio_dynamic_pd=auto])
+AS_CASE([${with_audio_dynamic_pd}],
+    [enable], [with_audio_dynamic_pd=yes],
+    [disable], [with_audio_dynamic_pd=no])
+AS_IF([test "x${with_audio_dynamic_pd}" != "xno"], [
+    PKG_CHECK_MODULES([FASTRPC], [adsprpc],
+        [with_audio_dynamic_pd=yes],
+        [AS_IF([test "x${with_audio_dynamic_pd}" = "xyes"],
+            [AC_MSG_ERROR([audio dynamic PD requires fastrpc (adsprpc)])],
+            [with_audio_dynamic_pd=no])])])
+AM_CONDITIONAL([AUDIO_DYNAMIC_PD_ENABLED],
+    [test "x${with_audio_dynamic_pd}" = "xyes"])
+
+AC_ARG_WITH([pd-notifier],
+    AS_HELP_STRING([Enable PD notifier support (default is no)]),
+    [with_pd_notifier=$withval],
+    [with_pd_notifier=no])
+AM_CONDITIONAL([USE_PD_NOTIFIER], [test "x${with_pd_notifier}" = "xyes"])
+
+if test "x${with_pd_notifier}" = "xyes"; then
+    PKG_CHECK_MODULES([QMIF], [qmi-framework])
+    AC_SUBST([QMIF_CFLAGS])
+    AC_SUBST([QMIF_LIBS])
+
+    PKG_CHECK_MODULES([PDMAPPER], [pdmapper])
+    AC_SUBST([PDMAPPER_CFLAGS])
+    AC_SUBST([PDMAPPER_LIBS])
+
+    PKG_CHECK_MODULES([PDNOTIFIER], [pdnotifier])
+    AC_SUBST([PDNOTIFIER_CFLAGS])
+    AC_SUBST([PDNOTIFIER_LIBS])
+fi
+
 AC_ARG_WITH([mcs],
     AS_HELP_STRING([Enable MCS support (default is no)]),
     [with_mcs=$withval],
