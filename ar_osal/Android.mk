@@ -40,7 +40,8 @@ LOCAL_SRC_FILES := src/linux/ar_osal_mutex.c \
                    src/linux/ar_osal_mem_op.c\
                    src/linux/ar_osal_heap.c\
                    src/linux/ar_osal_timer.c\
-                   src/linux/ar_osal_string.c
+                   src/linux/ar_osal_string.c \
+                   src/linux/ar_osal_sys_info.c
 
 LOCAL_SRC_FILES += src/linux/qcom/ar_osal_log_pkt_op.c \
                    src/linux/qcom/ar_osal_servreg.c

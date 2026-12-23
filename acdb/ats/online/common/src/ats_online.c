@@ -23,6 +23,7 @@
 #include "ats_common.h"
 #include "ats_command.h"
 #include "ar_osal_mutex.h"
+#include "ar_osal_sys_info.h"
 #include "acdb_common.h"
 
 /*------------------------------------------
@@ -1026,6 +1027,14 @@ int32_t ats_onc_reinit_acdb(
     AtsAcdbReinitReq *req = NULL;
     AtsGetTempPath path = { 0 };
 
+    /* Replacing the active ACDB database is only allowed on debuggable builds */
+    if (!ar_osal_sys_is_debuggable())
+    {
+        ATS_ERR("Error[%d]: Database reinit is not permitted on "
+            "non-debuggable builds.", AR_EUNSUPPORTED);
+        return AR_EUNSUPPORTED;
+    }
+
     if (IsNull(cmd_buf) || IsNull(rsp_buf_bytes_filled))
     {
         return AR_EBADPARAM;
@@ -1339,6 +1348,14 @@ int32_t ats_onc_acdb_reinit_selected_database(uint8_t* cmd_buf,
     }
 
     *rsp_buf_bytes_filled = 0;
+
+    /* Replacing the active ACDB database is only allowed on debuggable builds */
+    if (!ar_osal_sys_is_debuggable())
+    {
+        ATS_ERR("Error[%d]: Database reinit is not permitted on "
+            "non-debuggable builds.", AR_EUNSUPPORTED);
+        return AR_EUNSUPPORTED;
+    }
 
     req = ACDB_MALLOC(ats_cmd_selected_client_db_reinit_req_t, 1);
 
