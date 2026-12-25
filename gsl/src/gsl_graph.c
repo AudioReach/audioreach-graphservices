@@ -353,6 +353,17 @@ static uint32_t gsl_gpr_callback(gpr_packet_t *packet, void *cb_data)
 		break;
 	case APM_EVENT_MODULE_TO_CLIENT:
 		graph = (struct gsl_graph *)cb_data;
+		/*
+		 * GSL_EVENT_SRC_MODULE_ID_GSL is reserved for events that
+		 * originate in GSL itself, whose payloads carry host pointers.
+		 * Never let an event coming from Spf alias it.
+		 */
+		if (packet->src_port == GSL_EVENT_SRC_MODULE_ID_GSL) {
+			GSL_ERR("dropping module event with reserved source module id 0x%x",
+				packet->src_port);
+			gpr_rc = __gpr_cmd_free(packet);
+			break;
+		}
 		/* issue the callback to client */
 		module_ev = GPR_PKT_GET_PAYLOAD(struct apm_module_event_t,
 			packet);
