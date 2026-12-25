@@ -414,20 +414,28 @@ struct _acdb_vcpm_chunk_properties_t
     uint32_t size;
 };
 
-//typedef struct _acdb_vcpm_kv_info_t AcdbVcpmKvInfo;
-//#include "acdb_begin_pack.h"
-//struct _acdb_vcpm_kv_info_t
-//{
-//    /**< Flag for detecting an empty key vector
-//    0:Not an empty key vector 1: Is an empty key vector*/
-//    uint32_t is_zero_kv;
-//    /**< Offset of key vector key(s) in VCPM Key ID Chunk */
-//    uint32_t offset_cal_key_id;
-//    /**< Offset of key vector value(s) in VCPM Key LUT Chunk */
-//    uint32_t offset_cal_key_lut;
-//}
-//#include "acdb_end_pack.h"
-//;
+typedef struct _acdb_vcpm_kv_info_t AcdbVcpmKvInfo;
+#include "acdb_begin_pack.h"
+struct _acdb_vcpm_kv_info_t
+{
+    /**< Flag for detecting an empty key vector
+    0:Not an empty key vector 1: Is an empty key vector */
+    uint32_t is_zero_kv;
+    /**< Number of keys in the key vector */
+    uint32_t num_keys;
+    /**< Offset of key vector key(s) in VCPM Key ID Chunk. Format is
+    KeyTable= NumKeys, KeyID#1+. This offset skips NumKeys and point
+    directly to the key list */
+    uint32_t offset_cal_key_id_table;
+    /**< Offset of key vector value(s) in VCPM Key LUT Chunk. Format is
+    ValueTable= NumKeys, NumEntries, Value#1+ This offset skips NumKeys
+    and NumEntries and points directly to the value list */
+    uint32_t offset_cal_key_value_table;
+    /**< A buffer containing the current key vector */
+    uint32_t* key_vector;
+}
+#include "acdb_end_pack.h"
+;
 
 typedef struct _acdb_vcpm_offloaded_param_info_t AcdbVcpmOffloadedParamInfo;
 struct _acdb_vcpm_offloaded_param_info_t
@@ -530,6 +538,9 @@ struct _acdb_vcpm_blob_info_t
     AcdbUintList ckv_data_table_offset_list;
     /**< A list of absolute offsets to the found cal key id tables */
     AcdbUintList cal_key_id_table_offset_list;
+    /**< Contains offsets to the vcpm key id and value table chunks for parsing the
+    current calibration tables calibration key vector */
+    AcdbVcpmKvInfo current_cal_key_vector_info;
     /**< VCPM Subgraph Info Chunk*/
     AcdbVcpmChunkProperties chunk_subgraph_info;
     /**< Master Key Table Chunk that contains the super set of calibration
