@@ -1570,6 +1570,7 @@ int32_t gsl_acdb_get_graph(const struct gsl_key_vector *gkv,
 	uint32_t cmd_struct_size, rsp_struct_size, num_dst_sgs;
 	int32_t rc, i, payload_size;
 	uint32_t num_of_subgraphs, *rsp_p, *sg_ids;
+	uint32_t row_header_size = 2U * sizeof(uint32_t);
 
 	/* Populate command structure */
 	cmd_struct_size = sizeof(AcdbGraphKeyVector);
@@ -1641,20 +1642,49 @@ int32_t gsl_acdb_get_graph(const struct gsl_key_vector *gkv,
 
 	rsp_p = (uint32_t *)rsp_struct.subgraphs;
 	i = 0;
-	while (payload_size > 0) {
-		sg_ids[i++] = *rsp_p++;
+	while (i < num_of_subgraphs) {
+		/**
+		 * Validate that at least the row header (sg_id + num_dst_sgids)
+		 * is present before dereferencing. This prevents out-of-bounds
+		 * reads from truncated responses.
+		 */
+		if (payload_size < (int32_t)row_header_size) {
+			rc = AR_EFAILED;
+			GSL_ERR("get_graph response has a truncated subgraph header");
+			goto free_sg_ids;
+		}
+
+		sg_ids[i] = *rsp_p++;
 		num_dst_sgs = *rsp_p++;
+
+		/**
+		 * Validate num_dst_sgs before advancing the pointer.
+		 * This prevents out-of-bounds reads and pointer arithmetic
+		 * wrap-around from malformed destination counts.
+		 */
+		if (num_dst_sgs > ((uint32_t)payload_size - row_header_size) /
+				sizeof(uint32_t)) {
+			rc = AR_EFAILED;
+			GSL_ERR("get_graph response has an invalid destination count");
+			goto free_sg_ids;
+		}
+
 		rsp_p += num_dst_sgs;
-		payload_size -= 4 * (2 + num_dst_sgs);
+		payload_size -= (int32_t)(row_header_size +
+				num_dst_sgs * sizeof(uint32_t));
+		++i;
 	}
+
 	/**
-	 * After successful parsing payload_size should become 0
-	 * Check if it becomes negative and return error to avoid
-	 * illegal memory accesses
+	 * After successful parsing, payload_size should be exactly 0
+	 * and the number of parsed subgraphs should match num_of_subgraphs.
+	 * Check both conditions to ensure header consistency and detect
+	 * malformed ACDB files with mismatched size/count fields.
 	 */
-	if (payload_size < 0) {
+	if (payload_size != 0 || i != num_of_subgraphs) {
 		rc = AR_EFAILED;
-		GSL_ERR("get_graph response parsing failed: %d", rc);
+		GSL_ERR("get_graph header mismatch: payload_size=%d, parsed=%u, expected=%u",
+			payload_size, i, num_of_subgraphs);
 		goto free_sg_ids;
 	}
 	*sg_id_list = sg_ids;
