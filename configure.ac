@@ -83,6 +83,13 @@ AC_ARG_WITH([cutils],
     [with_cutils=yes])
 AM_CONDITIONAL([CUTILS_SUPPORTED], [test "x${with_cutils}" = "xyes"])
 
+AC_ARG_ENABLE([debuggable],
+    AS_HELP_STRING([--enable-debuggable],
+        [Treat this build as debuggable on non-Android platforms, enabling ATS file transfer and ACDB reinit (default is no)]),
+    [enable_debuggable=$enableval],
+    [enable_debuggable=no])
+AM_CONDITIONAL([DEBUGGABLE_BUILD], [test "x${enable_debuggable}" = "xyes"])
+
 AC_ARG_WITH([ats_transport_tcp_ip],
     AS_HELP_STRING([Use ats transport TCP/IP (default is yes)]),
     [with_ats_transport_tcp_ip=$withval],
