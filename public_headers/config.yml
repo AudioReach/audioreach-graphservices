@@ -12,8 +12,6 @@ branches:
           - gsl/hw_rsc_api/*.h
           - gsl/api/*.h
           - gsl/rtc_api/*.h
-          - acdb/api/*.h
-          - acdb/ats/api/*.h
           - spf/api/apm/*.h
           - spf/api/asps/*.h
           - spf/api/modules/*.h
