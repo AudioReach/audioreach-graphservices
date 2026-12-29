@@ -103,7 +103,7 @@ static uint32_t gsl_cshm_gpr_callback(gpr_packet_t *packet, void *cb_data)
     return 0;
 }
 
-int32_t gsl_cshm_init(uint32_t num_client)
+int32_t gsl_cshm_init(uint32_t num_client, uint32_t flags)
 {
     int32_t rc = AR_EOK;
 
@@ -669,7 +669,7 @@ int32_t gsl_cshm_msg(gsl_mem_id_t  mem_id, uint32_t  offset, uint32_t  length, u
     GSL_ERR("Client shared memory feature is disabled");
     return AR_EUNSUPPORTED;
 }
-int32_t gsl_cshm_init(uint32_t num_client)
+int32_t gsl_cshm_init(uint32_t num_client, uint32_t flags)
 {
     GSL_ERR("Client shared memory feature is disabled");
     return AR_EUNSUPPORTED;

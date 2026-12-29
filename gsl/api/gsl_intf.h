@@ -680,7 +680,7 @@ int32_t gsl_init(struct gsl_init_data *init_data);
  * \param[in] num_client: number of clients to be intialized with.
  * If 0, then default value of CSHM_DEFAULT_INIT_CLIENT_NUM will be used.
  */
-int32_t gsl_cshm_init(uint32_t num_client);
+int32_t gsl_cshm_init(uint32_t num_client, uint32_t flags);
 
 /**
  * \brief De-Initialize GSL cshm, must be called after gsl_deinit()
