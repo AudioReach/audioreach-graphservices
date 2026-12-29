@@ -94,7 +94,12 @@ int32_t mcs_read_playback_req(mcs_play_t *req, uint8_t *cmd_buf, uint32_t cmd_bu
     ATS_READ_SEEK_UI32(req->playback_mode, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->playback_duration_sec, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->filename_len, cmd_buf, offset);
-    ATS_MEM_CPY_SAFE(&req->filename, req->filename_len,
+    if (req->filename_len < 0 || req->filename_len > MCS_MAX_FILENAME_LENGTH)
+    {
+        ATS_ERR("Invalid file name length %d.", req->filename_len);
+        return AR_EBADPARAM;
+    }
+    ATS_MEM_CPY_SAFE(req->filename, sizeof(req->filename),
         cmd_buf + offset, req->filename_len);
     offset += req->filename_len;
     *bytes_read = offset;
@@ -142,7 +147,12 @@ int32_t mcs_read_record_req(mcs_record_t *req, uint8_t *cmd_buf, uint32_t cmd_bu
     ATS_READ_SEEK_UI32(req->write_to_file, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->record_duration_sec, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->filename_len, cmd_buf, offset);
-    ATS_MEM_CPY_SAFE(&req->filename, req->filename_len,
+    if (req->filename_len < 0 || req->filename_len > MCS_MAX_FILENAME_LENGTH)
+    {
+        ATS_ERR("Invalid file name length %d.", req->filename_len);
+        return AR_EBADPARAM;
+    }
+    ATS_MEM_CPY_SAFE(req->filename, sizeof(req->filename),
         cmd_buf + offset, req->filename_len);
     offset += req->filename_len;
     *bytes_read = offset;
@@ -217,7 +227,12 @@ int32_t mcs_read_playback_2_req(mcs_play_2_t* req, uint8_t* cmd_buf, uint32_t cm
     ATS_READ_SEEK_UI32(req->playback_mode, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->playback_duration_sec, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->filename_len, cmd_buf, offset);
-    ATS_MEM_CPY_SAFE(&req->filename, req->filename_len,
+    if (req->filename_len < 0 || req->filename_len > MCS_MAX_FILENAME_LENGTH)
+    {
+        ATS_ERR("Invalid file name length %d.", req->filename_len);
+        return AR_EBADPARAM;
+    }
+    ATS_MEM_CPY_SAFE(req->filename, sizeof(req->filename),
         cmd_buf + offset, req->filename_len);
     offset += req->filename_len;// MCS_MAX_FILENAME_LENGTH;
 
@@ -303,7 +318,12 @@ int32_t mcs_read_record_2_req(mcs_record_2_t* req, uint8_t* cmd_buf, uint32_t cm
     ATS_READ_SEEK_UI32(req->write_to_file, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->record_duration_sec, cmd_buf, offset);
     ATS_READ_SEEK_I32(req->filename_len, cmd_buf, offset);
-    ATS_MEM_CPY_SAFE(&req->filename, req->filename_len,
+    if (req->filename_len < 0 || req->filename_len > MCS_MAX_FILENAME_LENGTH)
+    {
+        ATS_ERR("Invalid file name length %d.", req->filename_len);
+        return AR_EBADPARAM;
+    }
+    ATS_MEM_CPY_SAFE(req->filename, sizeof(req->filename),
         cmd_buf + offset, req->filename_len);
     offset += req->filename_len;// MCS_MAX_FILENAME_LENGTH;
 
