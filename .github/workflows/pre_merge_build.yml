@@ -11,8 +11,12 @@ on:
     paths-ignore:
       - '.github/**'
 
+permissions: {}
+
 jobs:
   load_parameters:
+    permissions:
+      contents: read
     uses: Audioreach/audioreach-workflows/.github/workflows/loading.yml@master
     with:
       event_name: ${{ github.event_name }}
@@ -20,9 +24,10 @@ jobs:
       pr_repo: ${{ github.event.pull_request.head.repo.full_name }}
 
   build:
+    permissions:
+      contents: read
     needs: load_parameters
     uses: Audioreach/audioreach-workflows/.github/workflows/build.yml@master
-    secrets: inherit
     with:
       build_args: ${{ needs.load_parameters.outputs.build_args }}
       build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
@@ -31,9 +36,10 @@ jobs:
       pr_repo: ${{ github.event.pull_request.head.repo.full_name }}
 
   process_image:
+    permissions:
+      contents: read
     needs: [load_parameters, build]
     uses: Audioreach/audioreach-workflows/.github/workflows/process_image.yml@master
-    secrets: inherit
     with:
       event_name: ${{ github.event_name }}
       build_matrix: ${{ needs.load_parameters.outputs.build_matrix }}
@@ -43,14 +49,15 @@ jobs:
   filter_test_matrix:
     needs: load_parameters
     runs-on: ubuntu-latest
+    permissions: {}
     outputs:
       test_matrix: ${{ steps.filter.outputs.test_matrix }}
+    env:
+      MATRIX: ${{ needs.load_parameters.outputs.build_matrix }}
     steps:
       - id: filter
         shell: bash
         run: |
-          MATRIX='${{ needs.load_parameters.outputs.build_matrix }}'
-
           echo "$MATRIX" | jq . >/dev/null
 
           FILTERED=$(echo "$MATRIX" | jq -c '
@@ -68,7 +75,7 @@ jobs:
           echo "$FILTERED" > test_matrix.json
           echo "test_matrix=$FILTERED" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-matrix
           path: test_matrix.json
