@@ -3915,9 +3915,10 @@ int32_t BuildGetGraphResponse(AcdbGetGraphRsp *rsp, uint32_t sg_list_offset)
 {
     int32_t status = AR_EOK;
     uint32_t offset = 0;
-	uint32_t expected_size = rsp->size;
+    uint32_t expected_size = rsp->size;
     ChunkInfo ci_data_pool = { 0 };
     SgListHeader sg_list_header = { 0 };
+    uint64_t min_expected_size = 0;
 
     if (IsNull(rsp))
     {
@@ -3941,6 +3942,23 @@ int32_t BuildGetGraphResponse(AcdbGetGraphRsp *rsp, uint32_t sg_list_offset)
     {
         ACDB_ERR("Error[%d]: Unable to read the subgraph list header", status);
         return status;
+    }
+
+    /**
+     * Validate that size field is consistent with num_subgraphs.
+     * Each subgraph requires at minimum 8 bytes (sg_id + num_dst_sgids).
+     * The size field includes the 4-byte num_subgraphs header.
+     * Use 64-bit arithmetic to prevent integer overflow.
+     */
+    min_expected_size =
+        (uint64_t)sizeof(sg_list_header.num_subgraphs) +
+        (uint64_t)sg_list_header.num_subgraphs *
+            2U * sizeof(uint32_t);
+    if ((uint64_t)sg_list_header.size < min_expected_size) {
+        ACDB_ERR("Error: Invalid SgListHeader - size=%u < min_expected=%llu for %u subgraphs",
+                 sg_list_header.size, (unsigned long long)min_expected_size,
+                 sg_list_header.num_subgraphs);
+        return AR_EBADPARAM;
     }
 
     rsp->num_subgraphs = sg_list_header.num_subgraphs;
