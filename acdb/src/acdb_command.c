@@ -746,6 +746,16 @@ int32_t TagDataGetParameterData(AcdbTagDataContextInfo *info, uint32_t *blob_off
         return status;
     }
 
+    if (num_id_entries >
+        (GLB_BUF_3_LENGTH * sizeof(uint32_t) / sizeof(AcdbModIIDParamIDPair)))
+    {
+        ACDB_ERR("Error[%d]: Number of <MID, PID> entries(%u) exceeds "
+            "the maximum supported(%u).", AR_ENEEDMORE, num_id_entries,
+            (uint32_t)(GLB_BUF_3_LENGTH * sizeof(uint32_t) /
+                sizeof(AcdbModIIDParamIDPair)));
+        return AR_ENEEDMORE;
+    }
+
     status = FileManReadBuffer(&glb_buf_3[0],
         num_id_entries * sizeof(AcdbModIIDParamIDPair), &offset);
     if (AR_FAILED(status))
@@ -1683,6 +1693,16 @@ int32_t CalDataGetParameterData(AcdbAudioCalContextInfo *info, uint32_t *blob_of
     {
         ACDB_ERR("Error[%d]: Failed to read number of <MID, PID> entries.", status);
         return status;
+    }
+
+    if (num_id_entries >
+        (GLB_BUF_3_LENGTH * sizeof(uint32_t) / sizeof(AcdbModIIDParamIDPair)))
+    {
+        ACDB_ERR("Error[%d]: Number of <MID, PID> entries(%u) exceeds "
+            "the maximum supported(%u).", AR_ENEEDMORE, num_id_entries,
+            (uint32_t)(GLB_BUF_3_LENGTH * sizeof(uint32_t) /
+                sizeof(AcdbModIIDParamIDPair)));
+        return AR_ENEEDMORE;
     }
 
     status = FileManReadBuffer(
