@@ -17,6 +17,12 @@
 
 // DSP backend (ar_osal_shmem_dsp.c)
 int32_t ar_shmem_dsp_init(void);
+/*
+ * Internal to libar-osal, not exported. Keeping it hidden leaves the ABI of
+ * the library unchanged.
+ */
+__attribute__((visibility("hidden")))
+int32_t ar_shmem_dsp_init_v2(uint32_t num_master_procs, const uint32_t *master_procs);
 int32_t ar_shmem_dsp_alloc(ar_shmem_info *info);
 int32_t ar_shmem_dsp_free(ar_shmem_info *info);
 int32_t ar_shmem_dsp_map(ar_shmem_info *info);

@@ -9,9 +9,9 @@
             max="0xffffffff" default="0x400"/>
           <CONFIG_ELEMENT description="Number of satellites in this group" name="num_satellite_procs" type="uint32_t" typeUnSigned="true" byteSize="0x4" byteOffset="0x4"
             min="0x0" max="0xffffffff" default="0x1"/>
-          <CONFIG_ELEMENT description="Master proc in this group" name="master_proc" type="uint32_t" typeUnSigned="true" byteSize="0x4" byteOffset="0x4"
+          <CONFIG_ELEMENT description="Master proc in this group. Must be a valid proc id that is not part of any other group. The master of the first group is the default master proc." name="master_proc" type="uint32_t" typeUnSigned="true" byteSize="0x4" byteOffset="0x8"
             min="0x0" max="0xffffffff" default="0x2"/>
-          <CONFIG_ELEMENT description="Shared memory info of each group" name="satellite_proc_ids" type="uint32_t" typeUnSigned="true" byteSize="0x4" byteOffset="0x8"
+          <CONFIG_ELEMENT description="Satellite processor IDs." name="satellite_proc_ids" type="uint32_t" typeUnSigned="true" byteSize="0x4" byteOffset="0xc"
             arrayElements="0" min="0x0" max="0xffffffff" default="0x0" variableArraySize="num_satellite_procs"/>
         </PARAMETER>
         <PARAMETER name="PARAM_ID_PROC_GROUP_INFO_PARAMS" pid="0x1" maxSize="0x0" description="Used to configure processor group info">
