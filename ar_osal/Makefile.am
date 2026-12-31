@@ -7,6 +7,9 @@ AM_CFLAGS = -Wall -Wno-pointer-to-int-cast -Wno-error=unused-function \
 AM_CFLAGS += -D__unused=__attribute__\(\(__unused__\)\) -DLINUX_ENABLED
 
 AM_CFLAGS += -I$(srcdir)/api
+if DEBUGGABLE_BUILD
+AM_CFLAGS += -DAR_OSAL_DEBUGGABLE_DEFAULT=1
+endif
 
 osal_sources = ./api/ar_osal_error.h \
                ./api/ar_osal_file_io.h \
@@ -20,6 +23,7 @@ osal_sources = ./api/ar_osal_error.h \
                ./api/ar_osal_sleep.h \
                ./api/ar_osal_string.h \
                ./api/ar_osal_sys_id.h \
+               ./api/ar_osal_sys_info.h \
                ./api/ar_osal_thread.h \
                ./api/ar_osal_timer.h \
                ./api/ar_osal_types.h
@@ -32,6 +36,7 @@ osal_c_sources = ./src/linux/ar_osal_file_io.c \
                  ./src/linux/ar_osal_signal.c \
                  ./src/linux/ar_osal_sleep.c \
                  ./src/linux/ar_osal_string.c \
+                 ./src/linux/ar_osal_sys_info.c \
                  ./src/linux/ar_osal_thread.c \
                  ./src/linux/ar_osal_timer.c \
                  ./src/linux/qcom/ar_osal_servreg.c \
