@@ -599,6 +599,37 @@ uint32_t AcdbCeil(uint32_t x, uint32_t y)
     return ((uint32_t)x % (uint32_t)y) == 0 ? x / y : x / y + 1;
 }
 
+int32_t AcdbZip1(uint32_t num_elem_1, uint32_t *list_1,
+    uint32_t num_elem_2, uint32_t *list_2,
+    uint32_t num_elem_3, uint32_t *list_3)
+{
+    if (num_elem_1 != num_elem_2)
+        return AR_EBADPARAM;
+
+    if(IsNull(list_1) || IsNull(list_2))
+        return AR_EBADPARAM;
+
+    if(num_elem_3 != num_elem_1 + num_elem_2)
+        return AR_EBADPARAM;
+
+    uint32_t index_1 = 0, index_2 = 0;
+    for (uint32_t i = 0; i < num_elem_3 ; i++)
+    {
+        if (i % 2 == 0)
+        {
+            list_3[i] = list_1[index_1];
+            index_1++;
+        }
+        else
+        {
+            list_3[i] = list_2[index_2];
+            index_2++;
+        }
+    }
+
+    return AR_EOK;
+}
+
 int32_t AcdbGenericListAddRange(void* list, void* items, uint32_t item_size, uint32_t count)
 {
 	AcdbGenericList* gen_list = (void*)list;

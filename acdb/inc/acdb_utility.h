@@ -256,6 +256,25 @@ void LogKeyIDs(const AcdbUintList *keys, KeyVectorType type);
 uint32_t AcdbCeil(uint32_t x, uint32_t y);
 
 /**
+* \brief
+*		Interleaves two lists. If List 1 is [1 2 3 4] and List 2 is [5 6 7 8]
+*       The resulting list is List[1 5 2 6 3 7 4 8]
+*
+* Note: An inplace shuffle can be used zip within the same array
+*
+* \param[in] num_elem_1: Number of elements in list 1
+* \param[in] list_1: List to be interleaved with list 2
+* \param[in] num_elem_2: Number of elements in list 2
+* \param[in] list_2: List to be interleaved with list 1
+* \param[in] num_elem_3: Number of elements in list 3
+* \param[in/out] list_3: The interleaved list
+* \return 0 on success, and non-zero on failure
+*/
+int32_t AcdbZip1(uint32_t num_elem_1, uint32_t *list_1,
+    uint32_t num_elem_2, uint32_t *list_2,
+    uint32_t num_elem_3, uint32_t *list_3);
+    
+/**
 * \brief AcdbGenericListInit
 *		Initializes a generic list by setting the element size, max number of elements, list data, and function pointers
 * \param [in] list: The list to initialize
